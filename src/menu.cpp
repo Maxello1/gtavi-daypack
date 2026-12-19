@@ -19,6 +19,8 @@ void Menu::start(HMODULE module) {
 }
 
 void Menu::preview(const Style& style, uint64_t now) {
+    // Changing only the gesture preference needs no reattachment.
+    config.style.animation = style.animation;
     if (style == config.style && !fitFailed) return;
     if (style.model != config.style.model) swapAt = now + 160;
     config.style = style;
@@ -41,6 +43,7 @@ const char* Menu::fitStatus() const {
 }
 
 void Menu::suspend() {
+    motion.cancel();
     bag.remove();
     stable = {};
     opened = waiting = settled = opening = false;
@@ -54,8 +57,10 @@ void Menu::suspend() {
 
 void Menu::showBag(bool show) {
     visible = show;
-    if (!show) bag.remove();
-    else nextSpawn = 0;
+    if (!show) {
+        motion.cancel();
+        bag.remove();
+    } else nextSpawn = 0;
 }
 
 void Menu::say(const std::string& text, uint64_t now) {
@@ -145,6 +150,7 @@ void Menu::resolve(uint64_t now, bool confirm) {
     if (!persist(after, now)) return;
     waiting = settled = false;
     lastMove = now;
+    if (moved && automatic) motion.reach(now);
     if (moved) say(std::string(put ? "Packed  " : "Retrieved  ") + item->name, now);
     else say("Unchanged inventory. Transfer cancelled", now);
     updateRows();
@@ -214,7 +220,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         return;
     }
 
-    if (opened || request || now >= nextCheck) {
+    if (opened || motion.active() || request || now >= nextCheck) {
         Player player{};
         const char* reason = inspect(player);
         if (reason) {
@@ -231,10 +237,27 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         }
         nextCheck = now + (visible ? 100 : 400);
         const bool clear = now >= clearSince + 1500;
+        if (otherMenu && motion.active()) motion.finish(player, bag, config.style);
         if (opened && ((keys & close) || request)) {
             opened = waiting = false;
             message.clear();
+            motion.tick(player, bag, config.style, now, false);
             return;
+        }
+        // A first F10 press while waiting for clear slots can coincide with
+        // the first spawn. Recheck the player after any streaming yield.
+        if (visible && clear && !opened && !motion.active() && now >= nextSpawn && now >= swapAt &&
+            (fitDirty || !bag.attached(player))) {
+            nextSpawn = now + 10000;
+            fitDirty = false;
+            const bool attached = bag.update(player, config.style);
+            if (!visible || !(player == stable) || (attached && !bag.matches(config.style))) bag.remove();
+            fitFailed = !attached && !fitDirty;
+            if (attached || fitDirty) nextSpawn = 0;
+            if (request) {
+                Player after{};
+                if (inspect(after) || !(after == player)) { suspend(); return; }
+            }
         }
         if (request) {
             opening = !clear;
@@ -248,18 +271,9 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
                 opened = true;
                 settled = waiting = false;
                 if (pending()) transferAt = now;
-                refresh(now);
+                if (refresh(now) && visible) motion.begin(player, bag, config.style, now);
             }
             keys = 0; // the controller combo includes a navigation button
-        }
-        if (visible && clear && !opened && now >= nextSpawn && now >= swapAt &&
-            (fitDirty || !bag.attached(player))) {
-            nextSpawn = now + 10000;
-            fitDirty = false;
-            const bool attached = bag.update(player, config.style);
-            if (!visible || !(player == stable) || (attached && !bag.matches(config.style))) bag.remove();
-            fitFailed = !attached && !fitDirty;
-            if (attached || fitDirty) nextSpawn = 0;
         }
     }
 
@@ -270,6 +284,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
             blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
             if (!pending()) {
                 if (keys & tab) {
+                    motion.reach(now);
                     page = page == Direction::put ? Direction::take : Direction::put;
                     cursor = 0;
                     message.clear();
@@ -281,6 +296,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
             }
         }
     }
+    motion.tick(stable, bag, config.style, now, opened);
     redraw(now);
 }
 

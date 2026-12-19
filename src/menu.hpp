@@ -1,6 +1,7 @@
 #pragma once
 
 #include "store.hpp"
+#include "motion.hpp"
 #include <string>
 
 namespace dp {
@@ -11,6 +12,7 @@ class Menu {
     Config config{};
     Store store{};
     Wearable bag{};
+    Motion motion{};
     Style savedStyle{};
     bool configured{}, fitDirty{}, fitFailed{};
     uint64_t swapAt{};

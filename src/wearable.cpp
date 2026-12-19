@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "nativecaller.h"
+#include <cmath>
 
 namespace dp {
 
@@ -39,13 +40,39 @@ void Wearable::remove() {
     activeBone = 0;
 }
 
+Vector3 Wearable::backPosition(const Style& style) const {
+    // Sample the current spine attachment in root space before leaving the back.
+    // The axes in Daypack.ini are bone-local and cannot be used directly here.
+    if (activeBone > 0) {
+        constexpr uint64_t relative = 0xD3651963B68394E5ull;
+        if (nativeExists(relative)) {
+            const auto pos = vh::invoke<Vector3>(coords, object, TRUE);
+            const auto p = vh::invoke<Vector3>(relative, target, pos);
+            if (std::abs(p.x) < 1.f && std::abs(p.y) < 1.f && p.z > -.4f && p.z < 1.4f &&
+                std::abs(p.y) + std::abs(p.z) > .05f) return p;
+        }
+        return {0.f, -.18f, .38f};
+    }
+    return {style.axes[0] * .01f, style.axes[1] * .01f, .36f + style.axes[2] * .01f};
+}
+
+bool Wearable::move(const Player& player, Vector3 offset, Vector3 rotation) {
+    if (!attached(player)) return false;
+    vh::invoke<void>(detach, object, FALSE, FALSE);
+    vh::invoke<void>(attach, object, target, 0, offset, rotation, FALSE, FALSE, FALSE, FALSE, 2);
+    return vh::invoke<bool>(attachedTo, object, target);
+}
+
+bool Wearable::restore(const Player& player, const Style& style) {
+    if (target != player.ped || !ownsObject()) return false;
+    if (vh::invoke<bool>(attachedTo, object, target)) vh::invoke<void>(detach, object, FALSE, FALSE);
+    return attachTo(player, style);
+}
+
 bool Wearable::update(const Player& player, Style style) {
     // Keep an immutable fit across spawnObject, which can yield to menu callbacks.
     // A transform change needs no streaming and never creates another object.
-    if (matches(style) && attached(player)) {
-        vh::invoke<void>(detach, object, FALSE, FALSE);
-        return attachTo(player, style);
-    }
+    if (matches(style) && attached(player)) return restore(player, style);
     remove();
     for (auto id : {exists, modelOf, coords, boneIndex, visible, collision, attach, attachedTo, detach, erase})
         if (!nativeExists(id)) { logLine("[Daypack] Missing backpack object native"); return false; }

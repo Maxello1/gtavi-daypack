@@ -6,6 +6,7 @@ namespace dp {
 namespace {
 
 constexpr const char* models[] = {"Backpack A", "Backpack B", "Rucksack"};
+constexpr const char* animationModes[] = {"Off", "Bag only", "Character + bag"};
 constexpr const char* mounts[] = {"Original", "Upper spine", "Mid spine", "Root", "Custom (INI)"};
 // ViceHook's upper-case ELF bone tags for SKEL_SPINE3 and SKEL_SPINE2.
 // Keep the original request first so pre-editor installations retain their fit.
@@ -28,7 +29,7 @@ Axis axes[] = {
 struct Editor {
     const KeroseneApiV1* api{};
     Menu* menu{};
-    KeroItem model{}, mount{};
+    KeroItem model{}, mount{}, animation{};
     int custom{-1};
     bool syncing{};
 } editor;
@@ -42,6 +43,13 @@ void KEROSENE_CALL modelChanged(void*, int32_t index) {
     if (!editor.menu || editor.syncing || index < 0 || index >= 3) return;
     auto next = editor.menu->fit();
     next.model = index + 1;
+    editor.menu->preview(next, GetTickCount64());
+}
+
+void KEROSENE_CALL animationChanged(void*, int32_t index) {
+    if (!editor.menu || editor.syncing || index < 0 || index > 2) return;
+    auto next = editor.menu->fit();
+    next.animation = static_cast<Animation>(index);
     editor.menu->preview(next, GetTickCount64());
 }
 
@@ -64,6 +72,7 @@ void sync(const Style& fit) {
     editor.syncing = true;
     const auto& api = *editor.api;
     api.item_set_list(api.context, editor.model, fit.model - 1);
+    api.item_set_list(api.context, editor.animation, static_cast<int>(fit.animation));
     api.item_set_list(api.context, editor.mount, mountIndex(fit.bone));
     for (const auto& axis : axes) api.item_set_int(api.context, axis.handle, fit.axes[axis.index]);
     editor.syncing = false;
@@ -84,6 +93,7 @@ void KEROSENE_CALL reset(void*) {
     if (!editor.menu) return;
     Style defaults{};
     defaults.model = editor.menu->fit().model;
+    defaults.animation = editor.menu->fit().animation;
     sync(defaults);
 }
 
@@ -109,7 +119,10 @@ bool registerFitEditor(const KeroseneApiV1* api, KeroMenu root, Menu& menu) {
     editor.mount = api->add_list(ctx, page, "Attachment",
         "Try a spine bone for motion. Root fallback means the requested bone was unavailable.",
         mounts, anchor == 4 ? 5u : 4u, anchor, mountChanged, nullptr);
-    if (!editor.model || !editor.mount ||
+    editor.animation = api->add_list(ctx, page, "Animations",
+        "Open Daypack on foot to try it. Bag only skips character gestures. Choose Save fit to keep this setting.",
+        animationModes, 3, static_cast<int>(fit.animation), animationChanged, nullptr);
+    if (!editor.model || !editor.mount || !editor.animation ||
         !api->add_info(ctx, page, "Preview", "An asterisk means unsaved edits. Put down stash bags and stand on foot to preview.",
                        status, nullptr)) return false;
 
@@ -119,7 +132,7 @@ bool registerFitEditor(const KeroseneApiV1* api, KeroMenu root, Menu& menu) {
                                    axis.index < 3 ? "%d cm" : "%d deg", adjust, &axis);
         if (!axis.handle) return false;
     }
-    return api->add_action(ctx, page, "Save fit", "Keep this model and fit for both characters in Daypack.ini.", save, nullptr) &&
+    return api->add_action(ctx, page, "Save fit", "Keep this model, fit and animation setting for both characters.", save, nullptr) &&
            api->add_action(ctx, page, "Revert", "Discard unsaved edits and return to the last saved fit.", revert, nullptr) &&
            api->add_action(ctx, page, "Reset fit", "Preview the original attachment, position and rotation. Keep the current model.",
                            reset, nullptr);

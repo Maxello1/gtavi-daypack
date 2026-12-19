@@ -198,6 +198,153 @@ void firearms() {
     std::cout << "OK  Trunk directions, original gun GUID, never equip, external retrieval\n";
 }
 
+void animations() {
+    constexpr uint32_t enter = 0x8C3A16BD, idle = 0x44E21C90, reach = 0x8CED9946, shoulder = 0xBD54CE09;
+    for (const auto actor : {jason, lucia}) {
+        reset();
+        world.owner.actor = actor;
+        Run r;
+        auto fit = r.menu.fit();
+        fit.bone = actor == jason ? 0 : 0x384D;
+        fit.model = actor == jason ? 1 : 3;
+        fit.axes = {4, -15, 8, 12, 31, 14};
+        r.menu.preview(fit, r.now);
+        r.frame(0, 250);
+        const auto count = world.spawned;
+        const auto back = world.offset;
+        const auto bone = world.attachedBone;
+        r.open();
+        assert(world.dict == 0x8D38E0BB && world.clip == enter && world.streams == 3);
+        for (int i = 1; i <= 45; ++i) {
+            r.frame(0, 20);
+            const auto& p = world.offset;
+            assert(world.live && world.attached && !world.attachedBone && world.spawned == count);
+            assert(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
+            if (i > 12 && i < 32) assert(p.x < -.22f); // clears the torso on the left
+        }
+        assert(world.offset.y >= .39f && world.clip == idle && !world.spendCalls);
+        world.leftHand = {-.27f, .34f, .11f};
+        r.frame(0, 400);
+        assert(world.offset.z < .02f); // support hand tracking
+        r.move();
+        assert(world.clip == reach && world.dict == 0x7D20B440 && world.spendCalls == 1);
+        r.frame(0, 700);
+        assert(world.clip == idle && saved().used() == 1);
+        r.frame(dp::close);
+        assert(world.clip == shoulder && !fakeHost()->blocked);
+        r.frame(0, 440);
+        assert(world.offset.x < -.4f && world.attached);
+        r.frame(0, 500);
+        assert(!world.clip && world.stops == world.plays && world.releases == 3);
+        assert(world.spawned == count && world.attachedBone == bone && world.rotation.z == 14);
+        assert(std::abs(world.offset.y - back.y) < .001f && world.spendCalls == 1 && !world.gives);
+        const auto attachments = world.attaches;
+        r.frame(0, 5000);
+        assert(world.attaches == attachments && world.plays == 5);
+    }
+    reset();
+    {
+        Run r;
+        r.open();
+        r.frame(0, 500);
+        r.frame(dp::close);
+        r.frame(0, 120);
+        const auto p = world.offset;
+        r.open();
+        assert(std::abs(world.offset.x - p.x) < .01f && world.streams == 3);
+        r.frame(0, 1000);
+        assert(world.clip == idle && world.spawned == 1);
+        r.frame(dp::close);
+        world.bags = 1;
+        r.frame(0, 2);
+        assert(!world.live && world.stops == world.plays && world.releases == 3 && !fakeHost()->blocked);
+        world.bags = 2;
+        r.frame(dp::toggle);
+        assert(!world.live && !world.spendCalls && !world.gives);
+    }
+    for (int i=0; i<6; ++i) {
+        reset();
+        Run r;
+        if (i == 0) world.delayClips = true;
+        if (i == 1) fakeHost()->absent = 0xB818030E885E113A;
+        if (i == 2) world.refuseClip = true;
+        if (i == 3 || i == 4) {
+            auto fit = r.menu.fit();
+            fit.animation = i == 3 ? Animation::bag : Animation::off;
+            r.menu.preview(fit, r.now);
+            r.frame();
+        }
+        if (i == 5) r.menu.showBag(false);
+        r.open();
+        r.frame(0, 1000);
+        r.frame(0, 500);
+        assert(world.shows("DAYPACK") && !world.spendCalls);
+        if (i != 2) assert(!world.plays);
+        if (i < 4) assert(world.offset.y > .3f);
+        if (i == 4) assert(world.offset.y < 0.f && !world.streams);
+        if (i == 5) assert(!world.live && !world.streams);
+        r.move();
+        assert(world.spendCalls == 1 && saved().used() == 1);
+        r.menu.suspend();
+        assert(!world.live && world.stops == world.plays && world.releases == world.streams);
+    }
+    for (int i = 0; i < 4; ++i) {
+        reset();
+        Run r;
+        r.open();
+        r.frame(0, 950);
+        if (i == 0) world.aiming = true;
+        if (i == 1) world.failAttachment = true;
+        if (i == 2) world.moving = true;
+        if (i == 3) r.menu.frame(r.now + 100, 0, true);
+        else r.frame();
+        assert(world.attached && world.offset.y < 0.f && !world.clip && world.streams == world.releases);
+    }
+    reset();
+    {
+        Run r;
+        world.delayClips = true;
+        r.open();
+        assert(!world.clip && world.shows("DAYPACK"));
+        world.delayClips = false;
+        r.frame(0, 180);
+        assert(world.clip == enter);
+        r.frame(0, 800);
+        assert(world.clip == idle);
+        r.frame(dp::tab);
+        assert(world.clip == reach);
+        r.frame(dp::tab);
+        assert(world.plays == 3 && !world.spendCalls && !world.gives && !world.trunks);
+        r.frame(0, 700);
+        assert(world.clip == idle);
+        r.menu.showBag(false);
+        assert(!world.live && world.stops == world.plays && world.releases == 3);
+    }
+    reset();
+    {
+        Run r;
+        world.dict = 0x8D38E0BB;
+        world.clip = enter; // already owned by another script
+        r.open();
+        r.frame(0, 1100);
+        r.menu.suspend();
+        assert(!world.stops && !world.plays && world.clip == enter && world.releases == 3);
+    }
+    reset();
+    {
+        Menu menu;
+        menu.start(nullptr);
+        menu.frame(100, dp::toggle);
+        menu.frame(1700, 0);
+        assert(world.clip == enter && world.spawned == 1);
+        menu.frame(2700, 0);
+        assert(world.clip == idle && world.offset.y > .3f);
+        menu.suspend();
+        assert(world.plays == world.stops && !world.live);
+    }
+    std::cout << "OK  Open, search, one reach per move, return, reversal, safe interruption and clip fallbacks\n";
+}
+
 void bagSafety() {
     reset();
     Run r;
@@ -389,13 +536,19 @@ void loader() {
     step();
     assert(world.attached);
     step(VK_F10);
-    assert(h->blocked && world.shows("DAYPACK"));
+    assert(h->blocked && world.shows("DAYPACK") && world.clip == 0x8C3A16BD);
+    Sleep(955);
+    step();
+    assert(world.clip == 0x44E21C90 && world.offset.y > .3f);
     const unsigned reads = h->gameBaseReads;
     step(VK_RETURN);
     assert(h->gameBaseReads == reads + 1); // real return path accepted the signed ID
     assert(!world.spendCalls && world.shows("unavailable")); // actual ASI, no game base
     step(VK_ESCAPE);
-    assert(!h->blocked);
+    assert(!h->blocked && world.clip == 0xBD54CE09);
+    Sleep(955);
+    step();
+    assert(!world.clip && world.attached && world.attachedBone == 17 && world.releases == 3);
     h->buttons = 0x21;
     step();
     assert(h->blocked);
@@ -410,7 +563,7 @@ void loader() {
     assert(saved().used() == 2);
     world.bags = 1;
     step(VK_GAMEPAD_A);
-    assert(!h->blocked && !world.attached && world.removed == 1);
+    assert(!h->blocked && !world.attached && world.removed == 1 && !world.clip && world.streams == world.releases);
     world.bags = 2;
     step(VK_F10);
     assert(!h->blocked && !world.attached && world.trunks == 1 && world.removed == 1);
@@ -422,7 +575,7 @@ void loader() {
     KeroseneAddonInfoV1 data{};
     data.size = sizeof data;
     assert(info(&data) == KEROSENE_OK && data.abi_minor == 3 && !std::strcmp(data.id, "gtavi-daypack"));
-    assert(!std::strcmp(data.version, "0.1.2"));
+    assert(!std::strcmp(data.version, "0.1.3"));
     KeroseneApiV1 api{};
     api.size = sizeof api;
     api.abi_major = 1;
@@ -434,7 +587,8 @@ void loader() {
     bind(api);
     api.register_tick = [](void*, KeroTickFn fn, void*) -> int32_t { tick = fn; return KEROSENE_OK; };
     api.subscribe = [](void*, uint32_t, KeroEventFn fn, void*) -> int32_t { off = fn; return 1; };
-    assert(start(&api) == KEROSENE_OK && off && tick && linked && actions.size() == 5 && rows.size() == 8);
+    assert(start(&api) == KEROSENE_OK && off && tick && linked && actions.size() == 5 && rows.size() == 9);
+    assert(rows.at("Animations").value == 2);
     assert(rows.at("Model").value == 1 && rows.at("Up").value == 9 && rows.at("Attachment").value == 4);
     assert(world.model == 0xDD8AE069395A9438ull);
     flags = KEROSENE_STATE_MENU_OPEN;
@@ -479,15 +633,19 @@ void loader() {
     step();
     assert(world.spawned == count + 1 && world.model == 0x57147A01FDD70491ull && world.attached);
     assert(GetPrivateProfileIntW(L"Daypack", L"Model", 0, ini.c_str()) == 2); // preview only
+    change("Animations", 1);
     actions.at("Save fit")(nullptr);
     assert(notice == "Fit saved to Daypack.ini" && preview() == "On root");
     Config readBack{};
     Store fresh;
     assert(fresh.open(nullptr, readBack) && readBack.style.model == 3 && !readBack.style.bone);
+    assert(readBack.style.animation == Animation::bag);
     const std::array<int, 6> expected{-8, -13, 4, -35, 17, 90};
     assert(readBack.style.axes == expected && readBack.key == VK_F10 && readBack.pad == 33);
     assert(GetPrivateProfileIntW(L"Untouched", L"Favorite", 0, ini.c_str()) == 716);
     actions.at("Reset fit")(nullptr);
+    assert(rows.at("Animations").value == 1);
+    change("Animations", 0);
     step();
     assert(rows.at("Model").value == 2 && !rows.at("Attachment").value && rows.at("Forward").value == -18);
     assert(!rows.at("Yaw").value && world.requestedBone == 24818);
@@ -498,6 +656,7 @@ void loader() {
     actions.at("Revert")(nullptr);
     step();
     assert(rows.at("Right").value == -8 && rows.at("Attachment").value == 3 && preview() == "On root");
+    assert(rows.at("Animations").value == 1);
     assert(saved().used() == 2 && world.trunks == 1 && !world.spendCalls && !world.gives);
     std::cout << "OK  Live fit, model debounce, root fallback, save, reset, failed write and revert\n";
     world.interrupted = true;
@@ -520,7 +679,7 @@ void loader() {
     step();
     Sleep(1550);
     step();
-    assert(h->blocked && world.shows("Duke 1922"));
+    assert(h->blocked && world.shows("Duke 1922") && !world.clip);
     off(nullptr, nullptr);
     step();
     assert(!world.attached && !h->blocked);
@@ -538,6 +697,7 @@ void loader() {
     bind(api);
     assert(loadExport<KeroseneAddonInitFn>(asi, "kerosene_addon_init")(&api) == KEROSENE_OK);
     assert(rows.at("Model").value == 2 && rows.at("Right").value == -8 && rows.at("Attachment").value == 3);
+    assert(rows.at("Animations").value == 1);
     loadExport<KeroseneAddonShutdownFn>(asi, "kerosene_addon_shutdown")();
     assert(FreeLibrary(asi));
     assert(fs::remove(ini));
@@ -568,6 +728,7 @@ int main() {
     rules();
     supplies();
     firearms();
+    animations();
     bagSafety();
     transitions();
     interrupted();

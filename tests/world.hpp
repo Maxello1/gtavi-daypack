@@ -27,6 +27,11 @@ struct World {
     int boneIndex{17};
     uint32_t requestedBone{}, attachedBone{};
     Vector3 offset{}, rotation{};
+    int streams{}, releases{}, plays{}, stops{};
+    uint32_t dict{}, clip{};
+    bool delayClips{}, refuseClip{}, aiming{}, failAttachment{};
+    Vector3 leftHand{-.21f, .37f, .2f};
+    Vector3 spineStart{0.f, -.18f, .38f};
     std::string screen;
     bool shows(const char* s) const { return screen.find(s) != std::string::npos; }
     void frame() { screen.clear(); fakeHost()->blocked = 0; }
@@ -157,7 +162,43 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         if (!w.refuse) { w.armed = !w.armed; ret[0] = 1; }
         break;
     }
-    case 0x6C660BB25792A0F9: break;
+    case 0x32F80E5ECB9E97D7: case 0xE152AEA6B1DF64D3: case 0xB74019DCAC1734B0:
+    case 0x7F07AEBCA854B5CF: case 0xAD6886E212DF34E0: case 0x26A8372BB81C7A4F: break;
+    case 0xB41E31626C906982: ret[0] = w.aiming; break;
+    case 0xCDE06B4B579D5D52: assert(n == 1); ++w.streams; break;
+    case 0xFF64BF35D8009017: ret[0] = !w.delayClips; break;
+    case 0xAC5CC2B9B89CEBAF: assert(w.streams > w.releases); ++w.releases; break;
+    case 0x593B6EB7211B62A3:
+        assert(n == 5 && a[0] == me.a && a[1] == me.b && a[4] == 3);
+        ret[0] = !w.refuseClip && w.dict == a[2] && w.clip == a[3];
+        break;
+    case 0xB818030E885E113A: {
+        assert(n == 3 && a[0] == me.a && a[1] == me.b && !w.clip && !w.bags && !w.delayClips);
+        const auto block = a[2];
+        assert(!(block % 16) && !read<uint64_t>(block, 0));
+        w.dict = read<uint32_t>(block, 8);
+        w.clip = read<uint32_t>(block, 12);
+        const auto duration = read<int32_t>(block, 40);
+        assert(duration > 0 && duration <= 15000);
+        assert(read<uint64_t>(block, 56) == (w.clip == 0x44E21C90));
+        assert(read<uint64_t>(block, 64) == 1 && read<uint64_t>(block, 72) == 0x8000);
+        assert(read<float>(block, 20) == 1.f && read<float>(block, 80) == -1.f);
+        ++w.plays;
+        break;
+    }
+    case 0x2BF15FF56800C95E:
+        assert(n == 5 && a[0] == me.a && a[1] == me.b && w.clip && w.dict == a[2] && w.clip == a[3]);
+        w.dict = w.clip = 0;
+        ++w.stops;
+        break;
+    case 0xBF1794B1E83F8039:
+        assert(n == 5 && a[2] == 0x872E);
+        std::memcpy(ret, &w.leftHand, sizeof(Vector3));
+        break;
+    case 0xD3651963B68394E5: assert(n == 4); std::memcpy(ret, a + 2, sizeof(Vector3)); break;
+    case 0x6C660BB25792A0F9:
+        if (a[0] == prop.a) std::memcpy(ret, &w.spineStart, sizeof(Vector3));
+        break;
     case 0x41A551CEC0BD72F7:
         w.requestedBone = static_cast<uint32_t>(a[2]);
         ret[0] = static_cast<uint32_t>(w.boneIndex);
@@ -173,7 +214,8 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         std::memcpy(&w.offset, &a[5], sizeof(Vector3));
         std::memcpy(&w.rotation, &a[7], sizeof(Vector3));
         ++w.attaches;
-        w.attached = true;
+        w.attached = !w.failAttachment;
+        w.failAttachment = false;
         break;
     case 0x6B68FAC1EAB5C3AD: ret[0] = w.attached; break;
     case 0x4071352C9B321629: assert(a[0] == prop.a && !w.stale); w.attached = false; break;

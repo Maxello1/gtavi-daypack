@@ -14,6 +14,7 @@ Style readStyle(const wchar_t* file) {
     };
     const int model = read(L"Model", style.model);
     if (model >= 1 && model <= 3) style.model = model;
+    style.animation = static_cast<Animation>(std::clamp(read(L"Animations", 2), 0, 2));
     style.bone = std::clamp(read(L"Bone", style.bone), 0, 65535);
     for (size_t i = 0; i < style.axes.size(); ++i)
         style.axes[i] = std::clamp(read(axisKeys[i], style.axes[i]), -Style::limit(i), Style::limit(i));
@@ -78,7 +79,8 @@ bool Store::saveStyle(const Style& style) const {
         return WritePrivateProfileStringW(L"Daypack", key, std::to_wstring(value).c_str(), tmp) != FALSE;
     };
     bool ok = attrs == INVALID_FILE_ATTRIBUTES || CopyFileW(ini.c_str(), tmp, FALSE);
-    ok = ok && write(L"Model", style.model) && write(L"Bone", style.bone);
+    ok = ok && write(L"Model", style.model) && write(L"Bone", style.bone) &&
+         write(L"Animations", static_cast<int>(style.animation));
     for (size_t i = 0; ok && i < style.axes.size(); ++i) ok = write(axisKeys[i], style.axes[i]);
     if (ok && readStyle(tmp) == style &&
         MoveFileExW(tmp, ini.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;

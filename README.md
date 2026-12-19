@@ -6,7 +6,7 @@
 
 **[Download Daypack v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
 
-**[Live fit editor](#backpack-fit) · v0.1.2 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP uses the INI file for fit changes.
+**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.3 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
 
 > **Experimental alpha for testing.** Use a spare save. Back up the story save and `mods/Daypack/` together. Restoring one without the other can lose or duplicate supplies.
 
@@ -20,7 +20,7 @@
 
 The full pack above holds four cigarettes, a Girardi ES9 and a Klose K17. That uses all eight slots. [Side view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-side.png) · [Back view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-back.png)
 
-**Known issue** — the pack can sit away from the back or clip through clothing as the character moves. Storage works with the visual hidden. See the [animation research notes](https://github.com/Maxello1/gtavi-daypack/blob/main/docs/animations.md) for possible carry and rummaging motions.
+**Known issue** — the pack can sit away from the back or clip through clothing as the character moves. Hand contact and timing are experimental. Storage works with the visual hidden.
 
 ## Install
 
@@ -60,7 +60,7 @@ Supplies use a separate record on disk. A successful deposit removes one from yo
 
 The visible backpack is a separate, collision-disabled object. It uses no carried-bag slot. Daypack reads the carrier's child count and leaves the loot alone. On an item interaction, carried entity, first stash bag or uncertain bag state, Daypack closes, releases menu input and removes its own prop. A second pickup is left to the game. With the menu shut, the visual check normally runs every 100 ms. With the menu open, it runs every frame and before a move.
 
-After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also checks again after the model loads. A missing model, entering a car or hiding the backpack does not erase the contents. Custom animations are deferred.
+After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also checks again after the model loads. A missing model, entering a car or hiding the backpack does not erase the contents.
 
 ## Saves and recovery
 
@@ -70,9 +70,23 @@ After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also
 - An unexpected quantity, missing gun identity or damaged record blocks the affected action. Avoid changing that item while a transfer is pending. If you cannot reconcile the counts, restore a matched backup. A new empty pack can mean the game supplied a different inventory GUID.
 - To uninstall, first retrieve the contents and save in game. Quit and remove `Daypack.asi`. Keep your data folder with the backup.
 
+## Animations
+
+Stand still on foot with the pack visible and press **F10**. The bag swings around your left side as the inventory opens. Switch between **Pack** and **Take Out** or complete a transfer to trigger a reach. Close with **Backspace**, **Escape**, **F10** or **B** to swing the bag back. You can use the menu without waiting for a gesture.
+
+Choose **Kerosene → Addons → Daypack → Backpack fit → Animations**, then **Save fit**. Try **Bag only** if another mod controls the character or the hands miss the pack.
+
+| Mode | Daypack.ini | What moves |
+| --- | --- | --- |
+| Character + bag (default) | `Animations=2` | Daypack requests in-game gestures and moves the pack. Bag motion can continue if clips fail to load. |
+| Bag only | `Animations=1` | The backpack moves while the character keeps the game's normal pose. |
+| Off | `Animations=0` | The pack stays on the back. Storage works as usual. |
+
+This is an experimental combination of existing gestures and a custom path for one rigid object. The zipper does not open. See [clip details and testing notes](https://github.com/Maxello1/gtavi-daypack/blob/main/docs/animations.md).
+
 ## Backpack fit
 
-In v0.1.2, stand on foot with both stash bags put away. Open **Kerosene → Addons → Daypack → Backpack fit**. Leave the menu open to preview changes. If **Preview** says **Hidden**, go back one page and choose **Show / hide backpack**.
+Stand on foot with both stash bags put away. Open **Kerosene → Addons → Daypack → Backpack fit**. Leave the menu open to preview changes. If **Preview** says **Hidden**, go back one page and choose **Show / hide backpack**.
 
 1. Pick **Backpack A**, **Backpack B** or **Rucksack**. Pause briefly on a model to load it.
 2. Choose **Original** to keep the old attachment, **Root** for a fixed fit, or try **Upper spine** and **Mid spine** to follow the torso. **Root fallback** means the game could not use the requested bone. An existing custom INI bone is also selectable.
@@ -110,7 +124,8 @@ v0.1.1 fixes the “Story inventory unavailable” error with Jason. An in-game 
 2. Pack one owned firearm. Verify the wheel loses it, retrieve it and check its attachments. Repeat using a real trunk for retrieval.
 3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
 4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
-5. On v0.1.2, try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
+5. Try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
+6. On v0.1.3, try opening, switching tabs and closing from a side view. No item transfer is needed. Quickly close and reopen, then try a stash pickup during the return swing. Check that the normal pose comes back and only one pack is visible.
 
 Please include your game layer, ViceHook and Kerosene versions, character, item, steps and expected versus actual counts in a [bug report](https://github.com/Maxello1/gtavi-daypack/issues/new). For fit issues, attach a side view and your outfit and model settings. For transfer errors, include just the relevant `[Daypack]` lines from `mods/ViceHook.log`.
 
