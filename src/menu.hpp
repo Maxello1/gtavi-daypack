@@ -1,0 +1,40 @@
+#pragma once
+
+#include "store.hpp"
+#include <string>
+
+namespace dp {
+
+enum Key : unsigned { toggle = 1, close = 2, up = 4, down = 8, tab = 16, select = 32 };
+
+class Menu {
+    Config config{};
+    Store store{};
+    Wearable bag{};
+    bool ready{}, storageReady{}, visible{}, opened{}, waiting{}, previousPad{}, settled{}, opening{};
+    uint64_t nextCheck{}, clearSince{}, nextSpawn{}, nextScan{}, transferAt{}, lastMove{}, messageUntil{};
+    Player stable{};
+    Pack pack{};
+    Inventory contents{};
+    std::vector<Slot> rows;
+    Direction page{Direction::put};
+    size_t cursor{};
+    std::string message;
+    void say(const std::string& text, uint64_t now);
+    void redraw(uint64_t now);
+    void updateRows();
+    void transfer(uint64_t now);
+    void resolve(uint64_t now, bool confirm);
+    bool refresh(uint64_t now);
+    bool persist(const Pack& change, uint64_t now);
+    bool pending() const { return pack.pending.direction != Direction::none; }
+public:
+    void start(HMODULE module);
+    void suspend();
+    void showBag(bool show);
+    void frame(uint64_t now, unsigned keys, bool otherMenu = false);
+    UINT openKey() const { return config.key; }
+    bool showing() const { return visible; }
+};
+
+} // namespace dp

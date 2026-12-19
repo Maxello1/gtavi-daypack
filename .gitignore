@@ -1,0 +1,12 @@
+/build/
+/dist/
+/.vs/
+*.user
+*.pdb
+*.obj
+*.exp
+*.lib
+*.asi
+*.dll
+*.dpk
+*.tmp

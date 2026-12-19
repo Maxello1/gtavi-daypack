@@ -1,0 +1,160 @@
+#pragma once
+
+#include "host.hpp"
+#include "menu.hpp"
+#include <cassert>
+#include <cstring>
+
+namespace sim {
+using namespace dp;
+
+constexpr uint32_t boost = 0x2D06662E, duke = 0x63701876;
+constexpr Guid stack{{20}}, gun{{21}}, locker{{22}}, carrier{{23}};
+constexpr Ped me{1, 2};
+constexpr Object prop{3, 4};
+constexpr int inv = 7;
+
+struct World {
+    Owner owner{};
+    int bags{}, quantity{2}, spawned{}, removed{}, attaches{}, spendCalls{}, gives{}, trunks{}, scans{};
+    bool inCar{}, handling{}, carrying{}, interrupted{}, stale{}, attached{}, live{}, armed{true},
+         badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
+    uint64_t model{};
+    std::string screen;
+    bool shows(const char* s) const { return screen.find(s) != std::string::npos; }
+    void frame() { screen.clear(); fakeHost()->blocked = 0; }
+};
+inline World world;
+inline uint32_t serial{};
+
+inline void reset() {
+    world = {};
+    world.owner = {jason, Guid{{101, GetCurrentProcessId(), static_cast<uint32_t>(GetTickCount64()), ++serial}}};
+    fakeHost()->absent = 0;
+    fakeHost()->version = build;
+    fakeHost()->buttons = 0;
+}
+
+template<class T> void write(void* dest, size_t offset, const T& value) {
+    std::memcpy(static_cast<uint8_t*>(dest) + offset, &value, sizeof value);
+}
+
+template<class T> T read(uint64_t base, size_t offset) {
+    T value{};
+    std::memcpy(&value, reinterpret_cast<const uint8_t*>(base) + offset, sizeof value);
+    return value;
+}
+
+inline void record(uint64_t at, const Guid& guid, uint32_t type, const Guid& parent, uint32_t slot, int qty, int children) {
+    auto* out = reinterpret_cast<void*>(at);
+    write(out, 0, guid);
+    write(out, 0x10, type);
+    write(out, 0x14, parent);
+    write(out, 0x24, slot);
+    write(out, 0x30, static_cast<int64_t>(qty));
+    write(out, 0x38, children);
+}
+
+inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
+    static uint64_t ret[2];
+    auto& w = world;
+    ret[0] = ret[1] = 0;
+    switch (id) {
+    case 0x0430B50DC8065BD9: ret[0] = 1; break;
+    case 0x6471F11FF69D8A77: ret[0] = me.a; ret[1] = me.b; break;
+    case 0xD1F0E9882BD42914: ret[0] = a[0] == me.a || (a[0] == prop.a && w.live); break;
+    case 0x18AFB44582A4E077: case 0x0E3B205C046D5EFD: case 0xA7E3A4AAB81B1688: break;
+    case 0xE2DA35F466854298: ret[0] = w.inCar; break;
+    case 0x833686498630267D: ret[0] = UINT32_MAX; break;
+    case 0xB0D3D66927F932D5: ret[0] = w.carrying ? 99 : 0; break;
+    case 0x0742F4121381B7F0: ret[0] = w.handling; break;
+    case 0xC2AFEF69CD5E1C47: ret[0] = 4; break;
+    case 0xE14D40F7F7B2B95D: ret[0] = w.owner.actor; break;
+    case 0x5C09919CEC2DCB5D: ret[0] = inv; break;
+    case 0x5ACC207E04945AEF: ret[0] = w.moving ? 0x40000000 : 0; break;
+    case 0x60C53ABAFCC11B47:
+        assert(n == 3 && a[0] == inv && read<Guid>(a[1], 0) == w.owner.guid && a[2] == 0x5E21B84F);
+        ret[0] = w.unknown ? UINT32_MAX : w.noCarrier ? 0 : 1;
+        break;
+    case 0xE7A37576779202C1:
+        assert(n == 5 && a[0] == inv);
+        if (a[2] == 0x4F31C2D3) {
+            assert(a[3] == (w.owner.actor == jason ? 0xD07C7F8D : 0xDEA71BFA));
+            write(reinterpret_cast<void*>(a[4]), 0, w.owner.guid);
+        } else {
+            assert(a[2] == 0xADD53A2D && a[3] == 0x5E21B84F && read<Guid>(a[1], 0) == w.owner.guid);
+            if (w.noCarrier) break;
+            write(reinterpret_cast<void*>(a[4]), 0, carrier);
+        }
+        ret[0] = 1;
+        break;
+    case 0x3B546F7668FF1710:
+        assert(n == 4 && a[0] == inv);
+        if (read<Guid>(a[1], 0) == w.owner.guid) {
+            record(a[2], w.owner.guid, 0x4F31C2D3, {}, w.owner.actor == jason ? 0xD07C7F8D : 0xDEA71BFA, 1,
+                   1 + !w.noCarrier + (w.quantity > 0));
+        } else {
+            assert(read<Guid>(a[1], 0) == carrier);
+            record(a[2], carrier, 0xADD53A2D, w.owner.guid, w.wrongSlot ? 1 : 0x5E21B84F, 1, w.bags);
+        }
+        ret[0] = 1;
+        break;
+    case 0xD4C7C4BB3265B7A0:
+        ++w.scans;
+        if (w.badChild) break;
+        assert(n == 4 && a[0] == inv);
+        // No stash bag or loot payload may be visited, even when two bags exist.
+        if (read<Guid>(a[1], 0) == w.owner.guid) {
+            if (!a[2]) record(a[3], locker, 0x7A2BBA25, w.owner.guid, 0x5FF915FB, 1, 1);
+            else if (!w.noCarrier && a[2] == 1) record(a[3], carrier, 0xADD53A2D, w.owner.guid, 0x5E21B84F, 1, w.bags);
+            else record(a[3], stack, boost, w.owner.guid, pockets, w.quantity, 0);
+        } else {
+            assert(read<Guid>(a[1], 0) == locker);
+            record(a[3], gun, duke, locker, 0x7A78C04D, 1, 0);
+        }
+        ret[0] = 1;
+        break;
+    case 0x2BD74AAD0D65E791: assert(a[2] == duke); ret[0] = w.armed; break;
+    case 0x57630A15EAAA0AC4: {
+        assert(n == 2 && a[0] == inv && !w.bags && w.quantity > 0);
+        assert(read<uint64_t>(read<uint64_t>(a[1], 0), 16) == 0x5C1D1191FBC36CF7);
+        assert(read<uint32_t>(a[1], 0x14) == boost && read<Guid>(a[1], 0x18) == stack);
+        assert(read<int32_t>(a[1], 0x28) == 1);
+        ++w.spendCalls;
+        if (!w.failedSpend) --w.quantity;
+        break;
+    }
+    case 0xFC28595CA0088AF6: {
+        assert(n == 5 && a[0] == me.a && a[1] == me.b && !a[2] && !a[3] && !w.bags);
+        assert(read<uint32_t>(a[4], 8) == 1 && read<uint32_t>(a[4], 16) == 8);
+        const auto entry = read<uint64_t>(a[4], 0x28);
+        assert(read<int>(entry, 8) == inv && read<Guid>(entry, 0xC) == gun && !read<uint8_t>(entry, 0x20));
+        assert(read<int>(entry, 0x1C) == (w.armed ? 1 : 2));
+        ++w.trunks;
+        if (!w.refuse) { w.armed = !w.armed; ret[0] = 1; }
+        break;
+    }
+    case 0x6C660BB25792A0F9: break;
+    case 0x41A551CEC0BD72F7: ret[0] = 17; break;
+    case 0x6DEF2C9A2589560C: ret[0] = w.stale ? 77 : w.model; break;
+    case 0x37B27ED0E86B4B03: case 0xF6BAC47309907DF6:
+        assert(a[0] == prop.a && a[1] == prop.b && !w.stale);
+        break;
+    case 0x54F86920946442C7:
+        assert(!w.bags && a[0] == prop.a && a[1] == prop.b && a[2] == me.a && a[3] == me.b);
+        assert(n == 14 && !a[11]);
+        ++w.attaches;
+        w.attached = true;
+        break;
+    case 0x6B68FAC1EAB5C3AD: ret[0] = w.attached; break;
+    case 0x4071352C9B321629: assert(a[0] == prop.a && !w.stale); w.attached = false; break;
+    case 0x42E65B68B32C7387:
+        assert(n == 1 && read<Object>(a[0], 0) == prop && w.live && !w.stale);
+        w.live = false;
+        ++w.removed;
+        break;
+    default: assert(false && "Unrecognized native call");
+    }
+    return ret;
+}
+} // namespace sim

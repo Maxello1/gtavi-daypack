@@ -1,0 +1,83 @@
+# Daypack
+
+**Eight slots of wearable storage for GTA VI story mode.** Stand still, open the pack and move an item between your pockets and your bag. Leave two spaces for a handgun, three for a long gun or fill all eight with supplies. Jason and Lucia each have their own pack.
+
+**v0.1.0 preview · Offline checks only.** The backpack fit, real pocket transfers, in-game trunk behavior and live stash bag pickups still need verification on a disposable story save. Back up your save and the matching Daypack files together before testing.
+
+## Install
+
+1. Use GTA VI Xbox Series build **1.0.2.1** with a working [ViceHook](https://github.com/0x000NULL/vicehook) installation. The build targets the exports used in ViceHook 0.15.0 through 0.20.0.
+2. Copy just `mods/Daypack.asi` from the package into your existing `mods` folder. If you have the source, [build it](#build-and-check) and copy `build/Daypack.asi` there. Keep only one copy. Never install anything from `build/sim`.
+3. Load a test save as Jason or Lucia and stand still on foot with both stash bags put away. Press **F10** or **View + D-pad Up**. The first opening can take a moment while Daypack checks the bag slots.
+
+Daypack runs directly under ViceHook. [Kerosene](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.0-alpha) is optional. With [add-on API 1.3](https://kerosene.gg/docs/addons/), use **Addons → Daypack → Open Daypack** and close the Kerosene menu. There are also controls for the cosmetic and a second shortcut. Clean mode pauses Daypack. Turn Everything Off hides the backpack until you enable it again or reload.
+
+## Controls
+
+| Action | Keyboard | Xbox controller |
+| --- | --- | --- |
+| Open or close | F10 | View + D-pad Up |
+| Switch between Pack and Take Out | Left / Right | D-pad Left / Right |
+| Pick a row | Up / Down | D-pad Up / Down |
+| Move one item or confirm a recovery | Enter | A |
+| Close | Backspace or Escape | B |
+
+A partially filled pack opens on **Take Out**. The list shows the quantity at the selected source. The footer shows how many slots each unit needs and what you have on each side. Wait for the confirmation before making another move.
+
+### What fits
+
+| Item | Slots per unit | Transfer |
+| --- | --- | --- |
+| Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape | 1 | Store one unit from an existing pocket stack. Retrieve one when there is room. |
+| Owned pistols and revolvers | 2 | Stow or retrieve one specific firearm. |
+| Owned rifles, shotguns, SMGs and machine guns | 3 | Same trunk operation, with a larger slot cost. |
+
+Daypack uses the game's normal trunk operation for [50 supported firearms](https://github.com/Maxello1/gtavi-daypack/blob/main/src/guns.inc). The game owns each gun throughout. The bag remembers its inventory ID and only offers guns you deliberately packed. If you take one out through a normal trunk, Daypack releases its slot the next time it sees that exact gun carried. Missing or ambiguous IDs stay protected. Daypack never gives weapons, selects a weapon, adds wheel slots or changes the wheel.
+
+Supplies use a separate record on disk. A successful deposit removes one from your pockets. Retrieving it submits a one-unit request to the original character's pocket slot. A full destination leaves the item packed. Cash, loot, ammo, clothing, mission items and stash bags are outside this preview.
+
+### What happens when you pick up a stash bag
+
+The visible backpack is a separate, collision-disabled object. It uses no carried-bag slot. Daypack reads the carrier's child count and leaves the loot alone. On an item interaction, carried entity, first stash bag or uncertain bag state, Daypack closes, releases menu input and removes its own prop. A second pickup is left to the game. With the menu shut, the visual check normally runs every 100 ms. With the menu open, it runs every frame and before a move.
+
+After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also checks again after the model loads. A missing model, entering a car or hiding the backpack does not erase the contents. Custom animations are deferred.
+
+## Saves and recovery
+
+- Daypack stores files under `mods/Daypack/`, separated by profile number, story character and character inventory GUID. The game controls its own story save. **Loading an older save does not roll back Daypack.** Restoring only one side can lose or duplicate supplies. Keep paired backups and choose a different profile for another playthrough.
+- A move first writes its intent to disk, then asks the game to move one item. Two matching inventory reads confirm the expected change. Daypack skips new transfers during a reported autosave. It never writes directly to a story save.
+- If a pickup, switch or reload interrupts a move, return to that same character, put down the bags and reopen Daypack. Wait three seconds and check the before and after counts. **Enter / A** confirms a matching movement or cancels an unchanged request. Daypack never automatically sends the original request again.
+- An unexpected quantity, missing gun identity or damaged record blocks the affected action. Avoid changing that item while a transfer is pending. If you cannot reconcile the counts, restore a matched backup. A new empty pack can mean the game supplied a different inventory GUID.
+- To uninstall, first retrieve the contents and save in game. Quit and remove `Daypack.asi`. Keep your data folder with the backup.
+
+## Settings
+
+Defaults work without a settings file. For changes, copy [Daypack.ini](https://github.com/Maxello1/gtavi-daypack/blob/main/Daypack.ini) or the packaged `Daypack.ini.example` beside the ASI as `Daypack.ini`, then reload. Use `ShowBackpack=0` for storage alone. Models 1 and 2 use the two backpack props and 3 uses the rucksack. The initial fit is provisional. Adjust the offsets in centimetres and rotation in degrees, or try `Bone=0` for a root attachment.
+
+`OpenKey` is a decimal Windows virtual-key code. `PadButtons` is a decimal XInput button mask. Set either to zero to disable that shortcut. `Profile` accepts 1 through 99.
+
+## Build and check
+
+Use Windows x64, Visual Studio's Desktop development with C++ tools and PowerShell. The SDK comes from [Kerosene v0.14.0-alpha](https://github.com/ACDevkit/Kerosene/tree/v0.14.0-alpha). The older v0.13.5-alpha SDK is also covered by the offline suite.
+
+```powershell
+git clone --depth 1 --branch v0.14.0-alpha https://github.com/ACDevkit/Kerosene.git ..\Kerosene
+$env:KEROSENE_SDK = (Resolve-Path ..\Kerosene).Path
+.\build.cmd test
+.\package.ps1
+```
+
+`build.cmd` alone builds the ASI. `package.ps1` reruns the tests and verifies every file in the output ZIP under `dist`. No game, save, game assets or ViceHook runtime are included.
+
+The tests cover all item definitions, stack changes, capacity, per-character isolation, full pockets, refused moves, locked and corrupt files, interruption, both stash pickups, cosmetic cleanup and character switches. The compiled ASI also runs in a simulated ViceHook host with keyboard, controller and optional Kerosene callbacks. The pocket return routine is build-specific. Tests substitute the game-side credit and check that the real ASI refuses it without a matching game image. They cannot establish that the real game accepts a move or that the prop fits.
+
+### In-game checks still needed
+
+1. Use a disposable save. Pack one Zombix, verify a single decrement, save, reload, withdraw it and verify the original total. Test a full pocket separately.
+2. Pack one owned firearm. Verify the wheel loses it, retrieve it and check its attachments. Repeat using a real trunk for retrieval.
+3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
+4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
+
+## Credits
+
+The inventory request and trunk layouts draw on [Deep Pockets](https://github.com/tv7/DeepPockets) and the pocket return routine adapts [Stash Bag](https://github.com/Maxello1/kerosene-stash-bag). The firearm catalog and optional integration come from [Kerosene](https://github.com/ACDevkit/Kerosene). The script, input, object and drawing interfaces use [ViceHook](https://github.com/0x000NULL/vicehook). See [third-party notices](https://github.com/Maxello1/gtavi-daypack/tree/main/notices).
