@@ -2,13 +2,15 @@
 
 **Eight slots of wearable storage for GTA VI story mode.** Stand still, open the pack and move an item between your pockets and your bag. Leave two spaces for a handgun, three for a long gun or fill all eight with supplies. Jason and Lucia each have their own pack.
 
-**v0.1.0 preview · Offline checks only.** The backpack fit, real pocket transfers, in-game trunk behavior and live stash bag pickups still need verification on a disposable story save. Back up your save and the matching Daypack files together before testing.
+**v0.1.1 preview.** Fixes the “Story inventory unavailable” error when a valid inventory ID has its high bit set, as seen with Jason. This fix has passed offline tests. The backpack fit, real pocket transfers, in-game trunk behavior and live stash bag pickups still need verification on a disposable story save. Back up your save and the matching Daypack files together before testing.
 
 ## Install
 
 1. Use GTA VI Xbox Series build **1.0.2.1** with a working [ViceHook](https://github.com/0x000NULL/vicehook) installation. The build targets the exports used in ViceHook 0.15.0 through 0.20.0.
 2. Copy just `mods/Daypack.asi` from the package into your existing `mods` folder. If you have the source, [build it](#build-and-check) and copy `build/Daypack.asi` there. Keep only one copy. Never install anything from `build/sim`.
 3. Load a test save as Jason or Lucia and stand still on foot with both stash bags put away. Press **F10** or **View + D-pad Up**. The first opening can take a moment while Daypack checks the bag slots.
+
+If the backpack stays hidden, press F10 once and check `mods/ViceHook.log` for `[Daypack]` messages. They distinguish inventory and storage problems from model loading and attachment failures.
 
 Daypack runs directly under ViceHook. [Kerosene](https://github.com/ACDevkit/Kerosene/releases/tag/v0.14.0-alpha) is optional. With [add-on API 1.3](https://kerosene.gg/docs/addons/), use **Addons → Daypack → Open Daypack** and close the Kerosene menu. There are also controls for the cosmetic and a second shortcut. Clean mode pauses Daypack. Turn Everything Off hides the backpack until you enable it again or reload.
 

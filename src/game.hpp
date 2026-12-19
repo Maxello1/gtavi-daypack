@@ -5,6 +5,10 @@
 
 namespace dp {
 
+// Inventory handles are opaque 32-bit values. Jason's can be 0xC0000003.
+// Only 0xFFFFFFFF means "no inventory".
+constexpr bool hasInventory(int id) { return id != -1; }
+
 struct Player {
     Ped ped{};
     Owner owner{};

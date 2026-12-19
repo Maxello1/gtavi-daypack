@@ -10,12 +10,16 @@ using namespace dp;
 
 constexpr uint32_t boost = 0x2D06662E, duke = 0x63701876;
 constexpr Guid stack{{20}}, gun{{21}}, locker{{22}}, carrier{{23}};
+constexpr Guid wardrobe{{24}}, otherCharacter{{25}}, root{{26}};
 constexpr Ped me{1, 2};
 constexpr Object prop{3, 4};
-constexpr int inv = 7;
+// This is the 32-bit handle observed for Jason by Kerosene (src/items.cpp).
+constexpr uint32_t jasonInventory = 0xC0000003u;
 
 struct World {
     Owner owner{};
+    uint32_t inventory{jasonInventory};
+    bool indirect{}, missingOwner{}, duplicateOwner{};
     int bags{}, quantity{2}, spawned{}, removed{}, attaches{}, spendCalls{}, gives{}, trunks{}, scans{};
     bool inCar{}, handling{}, carrying{}, interrupted{}, stale{}, attached{}, live{}, armed{true},
          badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
@@ -58,6 +62,8 @@ inline void record(uint64_t at, const Guid& guid, uint32_t type, const Guid& par
 inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     static uint64_t ret[2];
     auto& w = world;
+    const uint32_t currentSlot = w.owner.actor == jason ? 0xD07C7F8D : 0xDEA71BFA;
+    const uint32_t otherSlot = w.owner.actor == jason ? 0xDEA71BFA : 0xD07C7F8D;
     ret[0] = ret[1] = 0;
     switch (id) {
     case 0x0430B50DC8065BD9: ret[0] = 1; break;
@@ -70,17 +76,21 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     case 0x0742F4121381B7F0: ret[0] = w.handling; break;
     case 0xC2AFEF69CD5E1C47: ret[0] = 4; break;
     case 0xE14D40F7F7B2B95D: ret[0] = w.owner.actor; break;
-    case 0x5C09919CEC2DCB5D: ret[0] = inv; break;
+    case 0x5C09919CEC2DCB5D: ret[0] = w.inventory; break;
     case 0x5ACC207E04945AEF: ret[0] = w.moving ? 0x40000000 : 0; break;
     case 0x60C53ABAFCC11B47:
-        assert(n == 3 && a[0] == inv && read<Guid>(a[1], 0) == w.owner.guid && a[2] == 0x5E21B84F);
+        assert(n == 3 && a[0] == w.inventory && read<Guid>(a[1], 0) == w.owner.guid && a[2] == 0x5E21B84F);
         ret[0] = w.unknown ? UINT32_MAX : w.noCarrier ? 0 : 1;
         break;
     case 0xE7A37576779202C1:
-        assert(n == 5 && a[0] == inv);
+        assert(n == 5 && a[0] == w.inventory && w.inventory != UINT32_MAX);
         if (a[2] == 0x4F31C2D3) {
-            assert(a[3] == (w.owner.actor == jason ? 0xD07C7F8D : 0xDEA71BFA));
+            assert(a[3] == currentSlot);
+            if (w.indirect) break;
             write(reinterpret_cast<void*>(a[4]), 0, w.owner.guid);
+        } else if (a[2] == 0x350BCC77) {
+            assert(w.indirect && a[3] == 0x3DABBFA7);
+            write(reinterpret_cast<void*>(a[4]), 0, wardrobe);
         } else {
             assert(a[2] == 0xADD53A2D && a[3] == 0x5E21B84F && read<Guid>(a[1], 0) == w.owner.guid);
             if (w.noCarrier) break;
@@ -89,10 +99,16 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         ret[0] = 1;
         break;
     case 0x3B546F7668FF1710:
-        assert(n == 4 && a[0] == inv);
+        assert(n == 4 && a[0] == w.inventory);
         if (read<Guid>(a[1], 0) == w.owner.guid) {
-            record(a[2], w.owner.guid, 0x4F31C2D3, {}, w.owner.actor == jason ? 0xD07C7F8D : 0xDEA71BFA, 1,
+            record(a[2], w.owner.guid, 0x4F31C2D3, root, currentSlot, 1,
                    1 + !w.noCarrier + (w.quantity > 0));
+        } else if (read<Guid>(a[1], 0) == wardrobe) {
+            record(a[2], wardrobe, 0x350BCC77, otherCharacter, 0x3DABBFA7, 1, 1500);
+        } else if (read<Guid>(a[1], 0) == otherCharacter) {
+            record(a[2], otherCharacter, 0x4F31C2D3, root, otherSlot, 1, 1);
+        } else if (read<Guid>(a[1], 0) == root) {
+            record(a[2], root, 1, {}, 0, 1, w.missingOwner ? 1 : 2);
         } else {
             assert(read<Guid>(a[1], 0) == carrier);
             record(a[2], carrier, 0xADD53A2D, w.owner.guid, w.wrongSlot ? 1 : 0x5E21B84F, 1, w.bags);
@@ -102,9 +118,13 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     case 0xD4C7C4BB3265B7A0:
         ++w.scans;
         if (w.badChild) break;
-        assert(n == 4 && a[0] == inv);
+        assert(n == 4 && a[0] == w.inventory);
         // No stash bag or loot payload may be visited, even when two bags exist.
-        if (read<Guid>(a[1], 0) == w.owner.guid) {
+        if (read<Guid>(a[1], 0) == root) {
+            assert(w.indirect && a[2] < 2);
+            if (!a[2]) record(a[3], otherCharacter, 0x4F31C2D3, root, w.duplicateOwner ? currentSlot : otherSlot, 1, 1);
+            else record(a[3], w.owner.guid, 0x4F31C2D3, root, currentSlot, 1, 2);
+        } else if (read<Guid>(a[1], 0) == w.owner.guid) {
             if (!a[2]) record(a[3], locker, 0x7A2BBA25, w.owner.guid, 0x5FF915FB, 1, 1);
             else if (!w.noCarrier && a[2] == 1) record(a[3], carrier, 0xADD53A2D, w.owner.guid, 0x5E21B84F, 1, w.bags);
             else record(a[3], stack, boost, w.owner.guid, pockets, w.quantity, 0);
@@ -116,7 +136,7 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         break;
     case 0x2BD74AAD0D65E791: assert(a[2] == duke); ret[0] = w.armed; break;
     case 0x57630A15EAAA0AC4: {
-        assert(n == 2 && a[0] == inv && !w.bags && w.quantity > 0);
+        assert(n == 2 && a[0] == w.inventory && !w.bags && w.quantity > 0);
         assert(read<uint64_t>(read<uint64_t>(a[1], 0), 16) == 0x5C1D1191FBC36CF7);
         assert(read<uint32_t>(a[1], 0x14) == boost && read<Guid>(a[1], 0x18) == stack);
         assert(read<int32_t>(a[1], 0x28) == 1);
@@ -128,7 +148,7 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         assert(n == 5 && a[0] == me.a && a[1] == me.b && !a[2] && !a[3] && !w.bags);
         assert(read<uint32_t>(a[4], 8) == 1 && read<uint32_t>(a[4], 16) == 8);
         const auto entry = read<uint64_t>(a[4], 0x28);
-        assert(read<int>(entry, 8) == inv && read<Guid>(entry, 0xC) == gun && !read<uint8_t>(entry, 0x20));
+        assert(read<uint32_t>(entry, 8) == w.inventory && read<Guid>(entry, 0xC) == gun && !read<uint8_t>(entry, 0x20));
         assert(read<int>(entry, 0x1C) == (w.armed ? 1 : 2));
         ++w.trunks;
         if (!w.refuse) { w.armed = !w.armed; ret[0] = 1; }

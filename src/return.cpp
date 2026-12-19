@@ -24,7 +24,7 @@ static_assert(offsetof(AddRequestFields, additionalData) == 0x40);
 
 SubmitResult returnSupply(const Player& player, uint32_t item, bool checkOnly) {
     const auto* supply = findItem(item);
-    if (!supply || !supply->limit || !player.owner.valid() || player.inventory < 0 ||
+    if (!supply || !supply->limit || !player.owner.valid() || !hasInventory(player.inventory) ||
         getGameVersion() != build) return SubmitResult::Unavailable;
     constexpr uint32_t kImageSize = 0x0B06D000;
     constexpr uintptr_t kManager = 0x0A922BD8;

@@ -11,7 +11,7 @@ namespace fs = std::filesystem;
 // Only the game-private pocket credit is substituted in the menu simulations.
 // The ASI loader test also exercises the actual unsupported-game guard.
 dp::SubmitResult dp::returnSupply(const Player& p, uint32_t id, bool dry) {
-    assert(p.owner == world.owner && p.inventory == inv && id == boost);
+    assert(p.owner == world.owner && static_cast<uint32_t>(p.inventory) == world.inventory && id == boost);
     if (world.noRoute) return SubmitResult::Unavailable;
     if (dry) return SubmitResult::Ready;
     ++world.gives;
@@ -107,6 +107,40 @@ struct Run {
         frame();
     }
 };
+
+bool storyIds() {
+    for (const auto actor : {jason, lucia}) {
+        for (const uint32_t id : {jasonInventory, 7u, 0x80000000u, 0u, 0xFFFFFFFEu, UINT32_MAX}) {
+            reset();
+            world.owner.actor = actor;
+            world.inventory = id;
+            Run run;
+            run.frame(dp::toggle);
+            if (id == UINT32_MAX) {
+                assert(!world.spawned && !world.scans && !fakeHost()->blocked && !world.shows("DAYPACK"));
+            } else if (!world.attached || !world.shows("DAYPACK")) {
+                std::cerr << "FAIL  " << (actor == jason ? "Jason" : "Lucia") << " inventory 0x"
+                          << std::hex << id << "  backpack attached=" << world.attached << "\n" << world.screen;
+                return false;
+            }
+        }
+        for (int scenario = 0; scenario < 4; ++scenario) {
+            reset();
+            world.owner.actor = actor;
+            world.indirect = true;
+            world.missingOwner = scenario == 1;
+            world.duplicateOwner = scenario == 2;
+            world.bags = scenario == 3 ? 2 : 0;
+            Run run;
+            run.frame(dp::toggle);
+            if (scenario == 0) assert(world.attached && world.shows("DAYPACK"));
+            else assert(!world.spawned && !world.shows("DAYPACK") && !fakeHost()->blocked);
+        }
+    }
+    std::cout << "OK  Both characters with high-bit and ordinary inventory IDs, missing inventory rejected\n";
+    std::cout << "OK  Wardrobe lookup, wrong character, duplicate slot and two-bag guard\n";
+    return true;
+}
 
 void supplies() {
     reset();
@@ -353,7 +387,9 @@ void loader() {
     assert(world.attached);
     step(VK_F10);
     assert(h->blocked && world.shows("DAYPACK"));
+    const unsigned reads = h->gameBaseReads;
     step(VK_RETURN);
+    assert(h->gameBaseReads == reads + 1); // real return path accepted the signed ID
     assert(!world.spendCalls && world.shows("unavailable")); // actual ASI, no game base
     step(VK_ESCAPE);
     assert(!h->blocked);
@@ -444,6 +480,7 @@ int main() {
         if (world.interrupted) world.bags = 1;
         return TRUE;
     };
+    if (!storyIds()) return 1;
     rules();
     supplies();
     firearms();

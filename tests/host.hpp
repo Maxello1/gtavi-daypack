@@ -14,6 +14,7 @@ struct Host {
     KeyboardHandler keyboard{};
     uint32_t blocked{};
     int saving{};
+    unsigned gameBaseReads{};
     WORD buttons{};
 };
 VH_API Host* fakeHost();

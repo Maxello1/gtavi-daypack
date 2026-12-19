@@ -40,6 +40,39 @@ bool readChild(int inv, const Guid& guid, uint32_t i, Record& out) {
     return vh::invoke<bool>(child, inv, &key, i, &out) && out.guid.valid() && out.parent == guid;
 }
 
+// Some inventory trees expose the wardrobe from an empty parent but require
+// the actual root for character lookups. Follow Kerosene's wardrobe path,
+// accepting only a uniquely identified child in the active character's slot.
+bool characterGuid(int inv, uint32_t slot, Guid& result) {
+    alignas(16) Guid zero{}, key{};
+    if (vh::invoke<bool>(lookup, inv, &zero, character, slot, &key) && key.valid()) {
+        result = key;
+        return true;
+    }
+
+    constexpr uint32_t wardrobe = 0x350BCC77, wardrobeSlot = 0x3DABBFA7;
+    key = {};
+    if (!vh::invoke<bool>(lookup, inv, &zero, wardrobe, wardrobeSlot, &key) || !key.valid()) return false;
+    // A wardrobe can contain thousands of articles. Only its parent matters.
+    Record clothes{}, owner{}, root{};
+    if (!vh::invoke<bool>(getItem, inv, &key, &clothes, FALSE) || !(clothes.guid == key) ||
+        clothes.expired || clothes.type != wardrobe || clothes.slot != wardrobeSlot ||
+        !clothes.parent.valid() || !read(inv, clothes.parent, owner) || owner.type != character ||
+        !owner.parent.valid() || !read(inv, owner.parent, root) || root.parent.valid() ||
+        root.children > 256) return false;
+    Guid match{};
+    for (uint32_t i = 0; i < root.children; ++i) {
+        Record row{};
+        if (!readChild(inv, root.guid, i, row)) return false;
+        if (row.type != character || row.slot != slot) continue;
+        if (row.expired || match.valid()) return false;
+        match = row.guid;
+    }
+    if (!match.valid()) return false;
+    result = match;
+    return true;
+}
+
 // The carried-bags branch is strictly read-only. Never look inside a stash bag.
 // Zero children in the container, or a confirmed absent container, can be clear.
 bool clearOfBags(const Player& player) {
@@ -107,9 +140,10 @@ const char* inspect(Player& player) {
     const uint32_t actor = vh::invoke<uint32_t>(actorId, person);
     if (actor != jason && actor != lucia) return "Switch to Jason or Lucia";
     const int inv = vh::invoke<int>(inventoryId, p);
-    alignas(16) Guid root{}, owner{};
-    if (inv < 0 || !vh::invoke<bool>(lookup, inv, &root, character, actor == jason ? jasonSlot : luciaSlot, &owner)
-        || !owner.valid()) return "Story inventory unavailable";
+    if (!hasInventory(inv)) return "No inventory for the current player";
+    Guid owner{};
+    if (!characterGuid(inv, actor == jason ? jasonSlot : luciaSlot, owner))
+        return actor == jason ? "Cannot find Jason's inventory" : "Cannot find Lucia's inventory";
     const Player current{p, {actor, owner}, inv};
     if (!clearOfBags(current)) return "Daypack paused. Put down any stash bags";
     player = current;

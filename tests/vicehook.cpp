@@ -12,7 +12,8 @@ unsigned n{};
 VH_API Host* fakeHost() { return &api; }
 VH_API uint32_t getGameVersion() { return api.version; }
 VH_API int autosaveRunning() { return api.saving; }
-VH_API void* getGameBase() { return nullptr; }
+VH_API void* getGameBase() { ++api.gameBaseReads; return nullptr; }
+VH_API void logLine(const char* line) { assert(line && *line); }
 VH_API BOOL nativeExists(uint64_t id) { return api.absent != id; }
 VH_API void nativeInit(uint64_t id) { assert(nativeExists(id)); current = id; n = 0; }
 VH_API void nativePush64(uint64_t arg) { assert(n < 32); cells[n++] = arg; }

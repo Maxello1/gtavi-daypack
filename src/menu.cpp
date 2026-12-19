@@ -28,6 +28,7 @@ void Menu::showBag(bool show) {
 }
 
 void Menu::say(const std::string& text, uint64_t now) {
+    if (now >= messageUntil || message != text) logLine(("[Daypack] " + text).c_str());
     message = text;
     messageUntil = now + 2600;
 }

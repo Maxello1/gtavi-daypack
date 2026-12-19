@@ -6,7 +6,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build or simulation checks failed' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $dest = New-Item -ItemType Directory -Force -Path 'dist'
-    $zip = Join-Path $dest.FullName 'Daypack-v0.1.0-preview.zip'
+    $zip = Join-Path $dest.FullName 'Daypack-v0.1.1-preview.zip'
     $files = [ordered]@{
         'mods/Daypack.asi' = 'build/Daypack.asi'
         'Daypack.ini.example' = 'Daypack.ini'

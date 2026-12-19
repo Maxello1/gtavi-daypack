@@ -35,15 +35,22 @@ void Wearable::remove() {
 bool Wearable::create(const Player& player, const Style& style) {
     remove();
     for (auto id : {exists, modelOf, coords, boneIndex, visible, collision, attach, attachedTo, detach, erase})
-        if (!nativeExists(id)) return false;
+        if (!nativeExists(id)) { logLine("[Daypack] Missing backpack object native"); return false; }
     Vector3 pos = vh::invoke<Vector3>(coords, player.ped, TRUE);
     pos.z -= 1.5f;
     Object fresh{};
-    if (!spawnObject(style.model, pos, &fresh)) return false;
+    if (!spawnObject(style.model, pos, &fresh)) {
+        logLine("[Daypack] Backpack model failed to spawn");
+        return false;
+    }
     object = fresh;
     target = player.ped;
     model = style.model;
-    if (!ownsObject()) { object = {}; return false; }
+    if (!ownsObject()) {
+        logLine("[Daypack] Cannot verify the spawned backpack model");
+        object = {};
+        return false;
+    }
     vh::invoke<void>(visible, object, FALSE);
     vh::invoke<void>(collision, object, FALSE, FALSE, FALSE);
     // spawnObject yields. A pickup, character switch or cutscene can start while streaming.
@@ -53,8 +60,13 @@ bool Wearable::create(const Player& player, const Style& style) {
     Vector3 offset = style.offset;
     if (bone <= 0) { bone = 0; offset.z += 0.36f; }
     vh::invoke<void>(attach, object, target, bone, offset, style.rotation, FALSE, FALSE, FALSE, FALSE, 2);
-    if (!attached(player)) { remove(); return false; }
+    if (!attached(player)) {
+        logLine("[Daypack] Backpack attachment failed");
+        remove();
+        return false;
+    }
     vh::invoke<void>(visible, object, TRUE);
+    logLine(bone ? "[Daypack] Backpack attached to bone" : "[Daypack] Backpack attached to root");
     return true;
 }
 
