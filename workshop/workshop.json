@@ -1,0 +1,29 @@
+{
+  "id": "gtavi-daypack",
+  "type": "addon",
+  "name": "Daypack",
+  "author": "Maxello1",
+  "version": "0.1.1",
+  "category": "Player",
+  "api": 3,
+  "min_kerosene": "0.13.5",
+  "targets": [
+    "larp"
+  ],
+  "summary": "Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slot backpack with a trunk-style menu. Experimental alpha for GTA VI story mode.",
+  "description": "Stand still on foot and press F10 or View + D-pad Up. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. Daypack leaves the weapon wheel unchanged. The backpack hides when a stash bag is carried and waits for both bag slots to clear before coming back.\n\nThis experimental alpha has a provisional backpack fit. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies. Tested on VODKA 0.8.1 with ViceHook 0.20.0, Kerosene 0.14.0-alpha and game build 1.0.2.1. Kerosene controls appear under Addons > Daypack.",
+  "changelog": "First public testing build. Includes separate packs for Jason and Lucia, five supplies, support for 50 owned firearms and three visual models. Fixes the inventory lookup that kept Jason's backpack from appearing. Fit, save reloads, supply retrieval and second stash bag pickups need more testing.",
+  "tags": [
+    "backpack",
+    "inventory",
+    "story mode",
+    "experimental",
+    "storage",
+    "jason",
+    "lucia",
+    "weapons"
+  ],
+  "thumbnail": "thumbnail.png",
+  "homepage": "https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1",
+  "source": "https://github.com/Maxello1/gtavi-daypack"
+}

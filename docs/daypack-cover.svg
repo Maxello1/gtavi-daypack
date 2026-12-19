@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title">
+<title id="title">Daypack · Wearable storage for GTA VI · Experimental alpha</title>
+<defs>
+  <linearGradient id="sky" x2="0.8" y2="1">
+    <stop stop-color="#081c26"/><stop offset=".56" stop-color="#113944"/><stop offset="1" stop-color="#337778"/>
+  </linearGradient>
+  <linearGradient id="sun" x2="0" y2="1">
+    <stop stop-color="#ffd487"/><stop offset=".53" stop-color="#ff866c"/><stop offset="1" stop-color="#e35073"/>
+  </linearGradient>
+  <linearGradient id="bag" x2=".95" y2=".6">
+    <stop stop-color="#fff3d4"/><stop offset=".45" stop-color="#eee9cd"/><stop offset="1" stop-color="#92b9af"/>
+  </linearGradient>
+  <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse">
+    <circle cx="3" cy="3" r="1.7" fill="#060f19"/>
+  </pattern>
+  <pattern id="seams" width="5" height="5" patternUnits="userSpaceOnUse">
+    <path d="M1 0v5" stroke="#698287" stroke-width="2"/>
+  </pattern>
+  <clipPath id="disc"><circle cx="988" cy="346" r="282"/></clipPath>
+  <g id="letters" fill-rule="evenodd">
+    <path d="M0 0H44L65 19V107L44 127H0ZM21 20V107H35L43 99V28L35 20Z"/>
+    <path d="M67 127L87 0H119L140 127H117L114 102H92L89 127ZM94 82H112L103 19Z"/>
+    <path d="M129 0H152L164 49L177 0H199L175 77V127H153V77Z"/>
+    <path d="M204 0H251L268 17V65L251 82H226V127H204ZM226 20V62H239L246 55V27L239 20Z"/>
+    <path d="M263 127L283 0H315L336 127H313L310 102H288L285 127ZM290 82H308L299 19Z"/>
+    <path d="M342 17L359 0H390L407 17V43H385V26L379 20H370L364 26V101L370 107H379L385 101V84H407V110L390 127H359L342 110Z"/>
+    <path d="M416 0H438V52L459 0H483L457 60L484 127H459L441 78L438 85V127H416Z"/>
+  </g>
+  <path id="leaf" d="M0 0C48-81 144-76 212-28C167-39 161-39 151-39L174-25L138-38L160-18L123-37L131-22L113-36L112-20L101-35L94-21L91-34L78-20L80-31L53-12L63-27L30-8L42-20Z"/>
+  <g id="palm">
+    <path d="M2-4Q-33 131 27 440L-6 440Q-42 150-3-7Z"/>
+    <use xlink:href="#leaf" transform="rotate(5)"/><use xlink:href="#leaf" transform="rotate(33) scale(.93)"/>
+    <use xlink:href="#leaf" transform="rotate(70) scale(.83)"/><use xlink:href="#leaf" transform="rotate(119) scale(.66)"/>
+    <use xlink:href="#leaf" transform="rotate(151) scale(.84)"/><use xlink:href="#leaf" transform="scale(-1 1) rotate(6)"/>
+    <use xlink:href="#leaf" transform="rotate(-27) scale(.84)"/><use xlink:href="#leaf" transform="scale(-1 1) rotate(-30) scale(.77)"/>
+  </g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1280V720H0Z"/>
+<path fill="url(#dots)" opacity=".32" d="M0 0H1280V720H0Z"/>
+<g clip-path="url(#disc)">
+  <path fill="url(#sun)" d="M700 54H1270V286H700ZM700 290H1270V339H700ZM700 345H1270V389H700ZM700 398H1270V437H700ZM700 449H1270V484H700ZM700 500H1270V531H700ZM700 550H1270V576H700ZM700 597H1270V615H700Z"/>
+</g>
+<g fill="#0b2932">
+  <path d="M0 634H56V611H118V626H134V571H192V588H215V641H239V605H282V626H339V582H356V560H389V582H407V616H442V562H506V605H537V635H579V541H601V523H628V539H643V612H659V581H674V494H736V602H769V574H802V660H1108V551H1160V582H1170V518H1208V541H1244V467H1280V720H0Z"/>
+  <use xlink:href="#palm" transform="translate(1213 233) rotate(5) scale(1.15)"/>
+  <use xlink:href="#palm" transform="translate(754 380) rotate(-8) scale(.61)"/>
+</g>
+<g fill="#071c26">
+  <path d="M0 666L1280 620V720H0Z"/>
+  <use xlink:href="#palm" transform="translate(-29 57) rotate(-13) scale(1.55)"/>
+  <use xlink:href="#palm" transform="translate(1275 409) rotate(18) scale(.95)"/>
+</g>
+<g fill="#ffc482">
+  <path d="M158 597h19v4h-19zm436-40h12v5h-12zm19 0h12v5h-12zm0 11h12v5h-12zm74-54h10v5h-10zm15 0h10v5h-10zm0 12h10v5h-10zm-15 0h10v5h-10zm522 54h14v5h-14zm-18 0h14v5h-14z"/>
+</g>
+<!-- Hand-lettered wordmark and eight capacity ticks. -->
+<g transform="translate(108 241) skewX(-10) scale(1.24 1.315)">
+  <use xlink:href="#letters" fill="#061923" stroke="#061923" stroke-width="8" transform="translate(4 8)"/>
+  <use xlink:href="#letters" fill="#51c5aa" transform="translate(2 5)"/>
+  <use xlink:href="#letters" fill="#fff5da"/>
+</g>
+<g font-family="Arial, sans-serif" font-weight="bold">
+  <path fill="#9cf4cf" d="M118 165H486L477 212H109Z"/>
+  <text x="135" y="198" font-size="26" letter-spacing="1.7" fill="#0b2530">EXPERIMENTAL ALPHA</text>
+  <text x="77" y="477" font-size="33" letter-spacing="3.3" fill="#c4ede4">GTA VI  /  WEARABLE STORAGE</text>
+</g>
+<path stroke="#94f4cd" stroke-width="11" stroke-dasharray="69 10" d="M76 517H549"/>
+<path stroke="#59858a" stroke-width="11" stroke-dasharray="69 10" d="M550 517H699"/>
+<!-- The bag, shoulder webbing, contrast binding, zips and front pocket. -->
+<ellipse cx="971" cy="646" rx="232" ry="15" fill="#03141d" opacity=".8"/>
+<g transform="translate(975 378) rotate(10)" stroke="#071d28" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M-78-171Q-102-258-22-260Q30-264 34-191" fill="none" stroke-width="42"/>
+  <path d="M-78-171Q-102-258-22-260Q30-264 34-191" fill="none" stroke="#71a7a3" stroke-width="18"/>
+  <path fill="#24434b" d="M-97-132Q-208-168-251-33Q-285 82-198 202L-148 224L-113 163Q-207 125-208 37Q-206-50-123-56Z"/>
+  <path fill="none" stroke="#678e8e" stroke-width="14" d="M-149-114Q-224-120-247 13Q-251 55-228 102"/>
+  <path d="M-230 103L-246 110L-221 155L-191 141L-206 96Z" fill="#f6976d" stroke-width="8"/>
+  <path fill="#4a787b" d="M-158 204Q-191 171-185 102L-162-81Q-149-182-54-200Q38-228 119-170L183 177Q189 237 130 241L-52 242Q-116 238-158 204Z"/>
+  <path d="M-166 146L-143-89Q-129-175-44-184" fill="none" stroke="#a0c9b9" stroke-width="12"/>
+  <path d="M-136 183L-116-69Q-107-166-36-185Q44-209 112-174Q161-149 169-79L201 166Q209 228 154 235L-79 240Q-143 237-136 183Z" fill="url(#bag)"/>
+  <path d="M-99-55Q-94-157-16-173Q55-184 102-151Q140-122 146-61L166 91" stroke="#fff9e2" fill="none" stroke-width="8"/>
+  <path d="M-114-76Q-101-184 4-193Q144-205 165-81" stroke-width="15" fill="none"/>
+  <path d="M-112-76Q-101-184 4-193Q144-205 165-81" stroke="#75898c" stroke-dasharray="1 9" stroke-width="5" fill="none"/>
+  <path d="M-115-98L-132-35L-112-29L-100-90Z" fill="#f58066" stroke-width="7"/>
+  <path d="M-184 46L-119 57L-114 221L-156 211Q-193 202-189 159Z" fill="#779e97" stroke-width="9"/>
+  <path d="M-183 61L-125 71" stroke="#c6d9bc" stroke-width="6"/>
+  <path d="M-164 96L-161 169L-127 198" stroke="#395965" stroke-width="8" fill="none"/>
+  <path d="M-130 178Q22 200 194 155L199 181Q200 229 149 236L-73 240Q-128 234-130 178Z" fill="#284a52" stroke-width="8"/>
+  <path d="M-95 56Q-87 23-45 19L127 16Q165 15 177 51L194 149Q197 195 157 199L-44 210Q-101 211-101 169Z" fill="#516e70"/>
+  <path d="M-77 58Q-72 34-33 32L130 29Q169 27 174 59L188 154Q188 192 155 193L-41 202Q-81 202-82 168Z" fill="url(#bag)" stroke-width="7"/>
+  <path d="M-76 85Q51 95 176 77" stroke="#102c33" stroke-width="14" fill="none"/>
+  <path d="M-72 85Q51 95 173 77" stroke="#96ae9d" stroke-width="4" stroke-dasharray="1 7" fill="none"/>
+  <path d="M-77 58Q-74 34-33 32L125 29Q165 26 172 59Q57 74-77 65Z" fill="#fffae5" stroke="none"/>
+  <path d="M111 81L111 124L126 126L129 81Z" stroke-width="6" fill="#ff8167"/>
+  <path d="M-55 125L-45 175L-14 186M93 178L163 168L164 150" fill="none" stroke="#849f92" stroke-width="5"/>
+  <path d="M-20-106L73-108L79-49L-24-46Z" fill="#102f39" stroke-width="7"/>
+  <path d="M-9-64L12-90L26-74L36-85L60-65Z" stroke="none" fill="#8aefca"/>
+  <circle cx="48" cy="-92" r="7" stroke="none" fill="#ff9376"/>
+</g>
+</svg>
