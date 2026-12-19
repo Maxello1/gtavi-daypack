@@ -1,5 +1,6 @@
 #include "world.hpp"
-#include "kerosene_addon.h"
+#include "editor.hpp"
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -351,9 +352,7 @@ void* control{};
 void WINAPI fiber(void*) { fakeHost()->script(); }
 uint32_t flags{};
 KeroTickFn tick{};
-KeroActionFn openAction{};
 KeroEventFn off{};
-int actions{};
 
 template<typename Fn> Fn loadExport(HMODULE module, const char* name) {
     auto ptr = GetProcAddress(module, name);
@@ -366,6 +365,10 @@ template<typename Fn> Fn loadExport(HMODULE module, const char* name) {
 
 void loader() {
     reset();
+    const auto ini = location / "Daypack.ini";
+    assert(!fs::exists(ini));
+    std::ofstream(ini) << "[Daypack]\nModel=2\nUp=9\nBone=4212\nProfile=1\nOpenKey=121\nPadButtons=33\n"
+                          "[Untouched]\nFavorite=716\n";
     auto* h = fakeHost();
     const auto path = location / "Daypack.asi";
     HMODULE asi = LoadLibraryW(path.c_str());
@@ -419,6 +422,7 @@ void loader() {
     KeroseneAddonInfoV1 data{};
     data.size = sizeof data;
     assert(info(&data) == KEROSENE_OK && data.abi_minor == 3 && !std::strcmp(data.id, "gtavi-daypack"));
+    assert(!std::strcmp(data.version, "0.1.2"));
     KeroseneApiV1 api{};
     api.size = sizeof api;
     api.abi_major = 1;
@@ -426,19 +430,90 @@ void loader() {
     assert(start(&api) == KEROSENE_UNSUPPORTED_ABI);
     api.abi_minor = 3;
     api.get_state = [](void*) { return flags; };
-    api.menu_create = [](void*, const char*) -> KeroMenu { return 1; };
-    api.add_action = [](void*, KeroMenu, const char*, const char*, KeroActionFn fn, void*) -> KeroItem {
-        if (!actions++) openAction = fn;
-        return 2;
-    };
-    api.notify = [](void*, const char*) {};
+    using namespace fitSim;
+    bind(api);
     api.register_tick = [](void*, KeroTickFn fn, void*) -> int32_t { tick = fn; return KEROSENE_OK; };
     api.subscribe = [](void*, uint32_t, KeroEventFn fn, void*) -> int32_t { off = fn; return 1; };
-    assert(start(&api) == KEROSENE_OK && openAction && off && tick && actions == 2);
-    world.bags = 0;
+    assert(start(&api) == KEROSENE_OK && off && tick && linked && actions.size() == 5 && rows.size() == 8);
+    assert(rows.at("Model").value == 1 && rows.at("Up").value == 9 && rows.at("Attachment").value == 4);
+    assert(world.model == 0xDD8AE069395A9438ull);
     flags = KEROSENE_STATE_MENU_OPEN;
+    change("Up", 15);
+    step();
+    assert(!world.live && !h->blocked); // neither bag may be displaced by a preview
+    world.bags = 0;
+    Sleep(275);
+    step();
+    Sleep(1550);
+    step();
+    assert(world.attached && world.requestedBone == 4212 && !h->blocked);
+    const int count = world.spawned;
+    const int attached = world.attaches;
+    change("Right", -8);
+    change("Forward", -13);
+    change("Up", 4);
+    change("Pitch", -35);
+    change("Roll", 17);
+    change("Yaw", 90);
+    change("Attachment", 1);
+    assert(world.attaches == attached); // callbacks never call game natives
+    step();
+    assert(world.attaches == attached + 1 && world.spawned == count && world.requestedBone == 0x384D);
+    assert(world.attachedBone == 17 && preview() == "On bone *");
+    assert(std::abs(world.offset.x + .08f) < .001f && std::abs(world.offset.y + .13f) < .001f &&
+           std::abs(world.offset.z - .04f) < .001f);
+    assert(world.rotation.x == -35 && world.rotation.y == 17 && world.rotation.z == 90);
+    world.boneIndex = -1;
+    change("Attachment", 2);
+    step();
+    assert(!world.attachedBone && preview() == "Root fallback *" && std::abs(world.offset.z - .40f) < .001f);
+    world.boneIndex = 17;
+    change("Attachment", 3);
+    step();
+    assert(!world.attachedBone && preview() == "On root *");
+    change("Model", 0);
+    change("Model", 2);
+    step();
+    assert(world.spawned == count);
+    Sleep(230);
+    step();
+    assert(world.spawned == count + 1 && world.model == 0x57147A01FDD70491ull && world.attached);
+    assert(GetPrivateProfileIntW(L"Daypack", L"Model", 0, ini.c_str()) == 2); // preview only
+    actions.at("Save fit")(nullptr);
+    assert(notice == "Fit saved to Daypack.ini" && preview() == "On root");
+    Config readBack{};
+    Store fresh;
+    assert(fresh.open(nullptr, readBack) && readBack.style.model == 3 && !readBack.style.bone);
+    const std::array<int, 6> expected{-8, -13, 4, -35, 17, 90};
+    assert(readBack.style.axes == expected && readBack.key == VK_F10 && readBack.pad == 33);
+    assert(GetPrivateProfileIntW(L"Untouched", L"Favorite", 0, ini.c_str()) == 716);
+    actions.at("Reset fit")(nullptr);
+    step();
+    assert(rows.at("Model").value == 2 && !rows.at("Attachment").value && rows.at("Forward").value == -18);
+    assert(!rows.at("Yaw").value && world.requestedBone == 24818);
+    assert(SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_READONLY));
+    actions.at("Save fit")(nullptr);
+    assert(notice.find("Cannot save") != std::string::npos);
+    assert(SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_NORMAL));
+    actions.at("Revert")(nullptr);
+    step();
+    assert(rows.at("Right").value == -8 && rows.at("Attachment").value == 3 && preview() == "On root");
+    assert(saved().used() == 2 && world.trunks == 1 && !world.spendCalls && !world.gives);
+    std::cout << "OK  Live fit, model debounce, root fallback, save, reset, failed write and revert\n";
+    world.interrupted = true;
+    change("Model", 0);
+    Sleep(225);
+    step();
+    assert(!world.live && !world.attached && world.bags == 1 && !h->blocked);
+    world.interrupted = false;
+    world.bags = 2;
+    step();
+    actions.at("Revert")(nullptr);
+    step();
+    assert(!world.live && !world.attached && !h->blocked);
+    world.bags = 0;
     step(VK_F10);
-    openAction(nullptr);
+    actions.at("Open Daypack")(nullptr);
     step();
     assert(!h->blocked);
     flags = 0;
@@ -457,6 +532,15 @@ void loader() {
     assert(ConvertFiberToThread());
     assert(FreeLibrary(asi));
     assert(!h->script && !h->keyboard);
+    // Load in the other order. Kerosene can register before the first script tick.
+    asi = LoadLibraryW(path.c_str());
+    assert(asi);
+    bind(api);
+    assert(loadExport<KeroseneAddonInitFn>(asi, "kerosene_addon_init")(&api) == KEROSENE_OK);
+    assert(rows.at("Model").value == 2 && rows.at("Right").value == -8 && rows.at("Attachment").value == 3);
+    loadExport<KeroseneAddonShutdownFn>(asi, "kerosene_addon_shutdown")();
+    assert(FreeLibrary(asi));
+    assert(fs::remove(ini));
     std::cout << "OK  API 1.3 registration, menu handoff, effects off, shutdown and unload\n";
 }
 } // namespace

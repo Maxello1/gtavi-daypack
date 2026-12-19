@@ -24,6 +24,9 @@ struct World {
     bool inCar{}, handling{}, carrying{}, interrupted{}, stale{}, attached{}, live{}, armed{true},
          badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
     uint64_t model{};
+    int boneIndex{17};
+    uint32_t requestedBone{}, attachedBone{};
+    Vector3 offset{}, rotation{};
     std::string screen;
     bool shows(const char* s) const { return screen.find(s) != std::string::npos; }
     void frame() { screen.clear(); fakeHost()->blocked = 0; }
@@ -155,7 +158,10 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         break;
     }
     case 0x6C660BB25792A0F9: break;
-    case 0x41A551CEC0BD72F7: ret[0] = 17; break;
+    case 0x41A551CEC0BD72F7:
+        w.requestedBone = static_cast<uint32_t>(a[2]);
+        ret[0] = static_cast<uint32_t>(w.boneIndex);
+        break;
     case 0x6DEF2C9A2589560C: ret[0] = w.stale ? 77 : w.model; break;
     case 0x37B27ED0E86B4B03: case 0xF6BAC47309907DF6:
         assert(a[0] == prop.a && a[1] == prop.b && !w.stale);
@@ -163,6 +169,9 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     case 0x54F86920946442C7:
         assert(!w.bags && a[0] == prop.a && a[1] == prop.b && a[2] == me.a && a[3] == me.b);
         assert(n == 14 && !a[11]);
+        w.attachedBone = static_cast<uint32_t>(a[4]);
+        std::memcpy(&w.offset, &a[5], sizeof(Vector3));
+        std::memcpy(&w.rotation, &a[7], sizeof(Vector3));
         ++w.attaches;
         w.attached = true;
         break;

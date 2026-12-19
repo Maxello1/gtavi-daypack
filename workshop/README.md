@@ -1,6 +1,6 @@
 # Daypack · Workshop listing materials
 
-[Release](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Download ZIP](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip) · [Source](https://github.com/Maxello1/gtavi-daypack/tree/v0.1.1) · [Listing metadata](workshop.json)
+[Published v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Download v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip) · [Current source](https://github.com/Maxello1/gtavi-daypack) · [Listing metadata](workshop.json)
 
 ![Daypack experimental alpha cover](thumbnail.png)
 
@@ -11,7 +11,7 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 | Field | Suggested listing |
 | --- | --- |
 | Type and category | Addon · Player |
-| Version | 0.1.1 · Experimental alpha |
+| Source build | 0.1.2 · Experimental alpha |
 | Add-on ID | `gtavi-daypack` |
 | Works with | larp family · tested on VODKA 0.8.1 |
 | Integration | Kerosene API 1.3 · also runs standalone under ViceHook |
@@ -21,7 +21,9 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 
 Stand still on foot and press **F10** or **View + D-pad Up**. Switch between **Pack** and **Take Out** to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The weapon wheel stays unchanged. Daypack is designed to hide while a stash bag is carried and reappear after both bag slots clear.
 
-**Testing build.** The backpack can float or clip with some outfits. Use a spare save and back up your story save and `mods/Daypack/` together. Restoring only the save can lose or duplicate supplies.
+**New in the 0.1.2 test build.** Use **Addons → Daypack → Backpack fit** to preview three models and adjust placement. Choose **Save fit** to keep your changes. The published 0.1.1 ZIP predates this editor.
+
+The backpack can float or clip with some outfits. Use a spare save and back up your story save and `mods/Daypack/` together. Restoring only the save can lose or duplicate supplies.
 
 ## Installation
 

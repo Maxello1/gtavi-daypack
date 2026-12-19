@@ -6,6 +6,8 @@
 
 **[Download Daypack v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
 
+**[Live fit editor](#backpack-fit) · v0.1.2 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP uses the INI file for fit changes.
+
 > **Experimental alpha for testing.** Use a spare save. Back up the story save and `mods/Daypack/` together. Restoring one without the other can lose or duplicate supplies.
 
 ## In game
@@ -18,7 +20,7 @@
 
 The full pack above holds four cigarettes, a Girardi ES9 and a Klose K17. That uses all eight slots. [Side view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-side.png) · [Back view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-back.png)
 
-**Known issue** — the pack can sit away from the back or clip through clothing as the character moves. The model and fit are adjustable, and storage works with the visual hidden. Custom animations are still pending.
+**Known issue** — the pack can sit away from the back or clip through clothing as the character moves. Storage works with the visual hidden. See the [animation research notes](https://github.com/Maxello1/gtavi-daypack/blob/main/docs/animations.md) for possible carry and rummaging motions.
 
 ## Install
 
@@ -68,9 +70,20 @@ After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also
 - An unexpected quantity, missing gun identity or damaged record blocks the affected action. Avoid changing that item while a transfer is pending. If you cannot reconcile the counts, restore a matched backup. A new empty pack can mean the game supplied a different inventory GUID.
 - To uninstall, first retrieve the contents and save in game. Quit and remove `Daypack.asi`. Keep your data folder with the backup.
 
+## Backpack fit
+
+In v0.1.2, stand on foot with both stash bags put away. Open **Kerosene → Addons → Daypack → Backpack fit**. Leave the menu open to preview changes. If **Preview** says **Hidden**, go back one page and choose **Show / hide backpack**.
+
+1. Pick **Backpack A**, **Backpack B** or **Rucksack**. Pause briefly on a model to load it.
+2. Choose **Original** to keep the old attachment, **Root** for a fixed fit, or try **Upper spine** and **Mid spine** to follow the torso. **Root fallback** means the game could not use the requested bone. An existing custom INI bone is also selectable.
+3. Use **Right**, **Forward** and **Up** in centimetres. For a pack floating behind you on the root, try increasing **Forward** from **−18** to **−14 cm**. Check from the side. Use **Pitch**, **Roll** and **Yaw** in degrees to align the straps. A spine bone can have different local axes.
+4. An asterisk marks unsaved changes. **Save fit** writes the model, attachment, offsets and angles to `mods/Daypack.ini` for both characters. **Revert** restores the last saved appearance. **Reset fit** previews the original placement with your current model. Save again to keep a reset.
+
+Your profile, shortcuts and stored items stay separate. Use the same fit without Kerosene by leaving the INI beside the ASI.
+
 ## Settings
 
-Defaults work without a settings file. For changes, copy [Daypack.ini](https://github.com/Maxello1/gtavi-daypack/blob/main/Daypack.ini) or the packaged `docs/Daypack.ini` beside the ASI as `Daypack.ini`, then reload. Use `ShowBackpack=0` for storage alone. Models 1 and 2 use the two backpack props and 3 uses the rucksack. The initial fit is provisional. Adjust the offsets in centimetres and rotation in degrees, or try `Bone=0` for a root attachment.
+Defaults work without a settings file. To edit settings manually, open `mods/Daypack.ini` or, if missing, copy [Daypack.ini](https://github.com/Maxello1/gtavi-daypack/blob/main/Daypack.ini) or the packaged `docs/Daypack.ini` beside the ASI as `Daypack.ini`. Reload after editing. Use `ShowBackpack=0` for storage alone. Models 1 and 2 use the two backpack props and 3 uses the rucksack. Adjust the offsets in centimetres and rotation in degrees, or try `Bone=0` for a root attachment.
 
 `OpenKey` is a decimal Windows virtual-key code. `PadButtons` is a decimal XInput button mask. Set either to zero to disable that shortcut. `Profile` accepts 1 through 99.
 
@@ -97,6 +110,7 @@ v0.1.1 fixes the “Story inventory unavailable” error with Jason. An in-game 
 2. Pack one owned firearm. Verify the wheel loses it, retrieve it and check its attachments. Repeat using a real trunk for retrieval.
 3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
 4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
+5. On v0.1.2, try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
 
 Please include your game layer, ViceHook and Kerosene versions, character, item, steps and expected versus actual counts in a [bug report](https://github.com/Maxello1/gtavi-daypack/issues/new). For fit issues, attach a side view and your outfit and model settings. For transfer errors, include just the relevant `[Daypack]` lines from `mods/ViceHook.log`.
 

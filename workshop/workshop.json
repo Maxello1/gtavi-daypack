@@ -3,7 +3,7 @@
   "type": "addon",
   "name": "Daypack",
   "author": "Maxello1",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "category": "Player",
   "api": 3,
   "min_kerosene": "0.13.5",
@@ -11,8 +11,8 @@
     "larp"
   ],
   "summary": "Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slot backpack with a trunk-style menu. Experimental alpha for GTA VI story mode.",
-  "description": "Stand still on foot and press F10 or View + D-pad Up. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. Daypack leaves the weapon wheel unchanged. The backpack hides when a stash bag is carried and waits for both bag slots to clear before coming back.\n\nThis experimental alpha has a provisional backpack fit. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies. Tested on VODKA 0.8.1 with ViceHook 0.20.0, Kerosene 0.14.0-alpha and game build 1.0.2.1. Kerosene controls appear under Addons > Daypack.",
-  "changelog": "First public testing build. Includes separate packs for Jason and Lucia, five supplies, support for 50 owned firearms and three visual models. Fixes the inventory lookup that kept Jason's backpack from appearing. Fit, save reloads, supply retrieval and second stash bag pickups need more testing.",
+  "description": "Stand still on foot and press F10 or View + D-pad Up. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The backpack hides while you carry a stash bag and waits for both bag slots to clear before coming back.\n\nIn Kerosene, open Addons > Daypack > Backpack fit to preview three models and adjust the attachment, position and rotation. Choose Save fit to keep your changes for both characters. Some outfits may clip.\n\nExperimental alpha for game build 1.0.2.1. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies.",
+  "changelog": "Adds live model and fit controls under Addons > Daypack > Backpack fit. Preview spine attachments, save the fit to Daypack.ini, undo changes or reset the fit. Spine alignment still needs in-game testing.",
   "tags": [
     "backpack",
     "inventory",
@@ -24,6 +24,6 @@
     "weapons"
   ],
   "thumbnail": "thumbnail.png",
-  "homepage": "https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1",
+  "homepage": "https://github.com/Maxello1/gtavi-daypack",
   "source": "https://github.com/Maxello1/gtavi-daypack"
 }

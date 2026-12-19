@@ -5,6 +5,21 @@
 
 namespace dp {
 namespace {
+constexpr const wchar_t* axisKeys[] = {L"Right", L"Forward", L"Up", L"Pitch", L"Roll", L"Yaw"};
+
+Style readStyle(const wchar_t* file) {
+    Style style{};
+    auto read = [file](const wchar_t* key, int fallback) {
+        return static_cast<int>(GetPrivateProfileIntW(L"Daypack", key, fallback, file));
+    };
+    const int model = read(L"Model", style.model);
+    if (model >= 1 && model <= 3) style.model = model;
+    style.bone = std::clamp(read(L"Bone", style.bone), 0, 65535);
+    for (size_t i = 0; i < style.axes.size(); ++i)
+        style.axes[i] = std::clamp(read(axisKeys[i], style.axes[i]), -Style::limit(i), Style::limit(i));
+    return style;
+}
+
 struct File {
     uint32_t magic{0x314B5044}; // DPK1
     uint32_t version{1};
@@ -30,25 +45,14 @@ bool Store::open(HMODULE module, Config& config) {
     const auto sep = dir.find_last_of(L"\\/");
     if (sep == std::wstring::npos) return false;
     dir.resize(sep + 1);
-    const auto ini = dir + L"Daypack.ini";
+    ini = dir + L"Daypack.ini";
     auto number = [&](const wchar_t* name, int fallback) {
         return static_cast<int>(GetPrivateProfileIntW(L"Daypack", name, fallback, ini.c_str()));
-    };
-    auto distance = [&](const wchar_t* name, int fallback) {
-        return static_cast<float>(std::clamp(number(name, fallback), -100, 100)) / 100.0f;
-    };
-    auto angle = [&](const wchar_t* name) {
-        return static_cast<float>(std::clamp(number(name, 0), -360, 360));
     };
     config.visible = number(L"ShowBackpack", 1) != 0;
     config.key = static_cast<UINT>(std::clamp(number(L"OpenKey", VK_F10), 0, 254));
     config.pad = static_cast<WORD>(number(L"PadButtons", 33));
-    const auto model = number(L"Model", 1);
-    if (model == 2) config.style.model = 0xDD8AE069395A9438ull;
-    if (model == 3) config.style.model = 0x57147A01FDD70491ull;
-    config.style.bone = std::clamp(number(L"Bone", 24818), 0, 65535);
-    config.style.offset = {distance(L"Right", 0), distance(L"Forward", -18), distance(L"Up", 2)};
-    config.style.rotation = {angle(L"Pitch"), angle(L"Roll"), angle(L"Yaw")};
+    config.style = readStyle(ini.c_str());
     const auto profile = std::clamp(number(L"Profile", 1), 1, 99);
     dir += L"Daypack";
     if (dir.size() + 62 >= MAX_PATH || (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS))
@@ -58,6 +62,28 @@ bool Store::open(HMODULE module, Config& config) {
         return false;
     dir += L"\\" + std::to_wstring(profile) + L"-";
     return true;
+}
+
+bool Store::saveStyle(const Style& style) const {
+    // Work on a private copy. Preserve hotkeys, profiles, comments and other sections.
+    if (ini.empty()) return false;
+    const auto folder = ini.substr(0, ini.find_last_of(L"\\/") + 1);
+    const DWORD attrs = GetFileAttributesW(ini.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+    if (attrs != INVALID_FILE_ATTRIBUTES &&
+        (attrs & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) return false;
+    wchar_t tmp[MAX_PATH]{};
+    if (!GetTempFileNameW(folder.c_str(), L"dpf", 0, tmp)) return false;
+    auto write = [&](const wchar_t* key, int value) {
+        return WritePrivateProfileStringW(L"Daypack", key, std::to_wstring(value).c_str(), tmp) != FALSE;
+    };
+    bool ok = attrs == INVALID_FILE_ATTRIBUTES || CopyFileW(ini.c_str(), tmp, FALSE);
+    ok = ok && write(L"Model", style.model) && write(L"Bone", style.bone);
+    for (size_t i = 0; ok && i < style.axes.size(); ++i) ok = write(axisKeys[i], style.axes[i]);
+    if (ok && readStyle(tmp) == style &&
+        MoveFileExW(tmp, ini.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(tmp);
+    return false;
 }
 
 std::wstring Store::path(const Owner& owner) const {

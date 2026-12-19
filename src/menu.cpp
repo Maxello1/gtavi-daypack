@@ -4,16 +4,47 @@
 
 namespace dp {
 
-void Menu::start(HMODULE module) {
-    ready = supported();
-    storageReady = ready && store.open(module, config);
+void Menu::configure(HMODULE module) {
+    // Kerosene can register the menu before the ViceHook script gets its first tick.
+    if (configured) return;
+    storageReady = store.open(module, config);
+    savedStyle = config.style;
     visible = config.visible;
+    configured = true;
+}
+
+void Menu::start(HMODULE module) {
+    configure(module);
+    ready = supported();
+}
+
+void Menu::preview(const Style& style, uint64_t now) {
+    if (style == config.style && !fitFailed) return;
+    if (style.model != config.style.model) swapAt = now + 160;
+    config.style = style;
+    fitDirty = true;
+    fitFailed = false;
+    nextCheck = nextSpawn = 0;
+}
+
+bool Menu::saveFit() {
+    if (!storageReady || !store.saveStyle(config.style)) return false;
+    savedStyle = config.style;
+    return true;
+}
+
+const char* Menu::fitStatus() const {
+    if (!visible) return "Hidden";
+    if (fitFailed) return "Unavailable";
+    if (!stable.ped.valid()) return "Paused";
+    return fitDirty ? "Updating" : bag.status();
 }
 
 void Menu::suspend() {
     bag.remove();
     stable = {};
     opened = waiting = settled = opening = false;
+    fitFailed = false;
     nextCheck = clearSince = nextSpawn = 0;
     message.clear();
     pack = {};
@@ -221,11 +252,14 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
             }
             keys = 0; // the controller combo includes a navigation button
         }
-        if (visible && clear && !opened && now >= nextSpawn && !bag.attached(player)) {
+        if (visible && clear && !opened && now >= nextSpawn && now >= swapAt &&
+            (fitDirty || !bag.attached(player))) {
             nextSpawn = now + 10000;
-            const bool attached = bag.create(player, config.style);
-            if (!visible || !(player == stable)) bag.remove();
-            if (attached) nextSpawn = 0;
+            fitDirty = false;
+            const bool attached = bag.update(player, config.style);
+            if (!visible || !(player == stable) || (attached && !bag.matches(config.style))) bag.remove();
+            fitFailed = !attached && !fitDirty;
+            if (attached || fitDirty) nextSpawn = 0;
         }
     }
 

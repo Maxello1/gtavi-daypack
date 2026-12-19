@@ -1,5 +1,4 @@
-#include "menu.hpp"
-#include "kerosene_addon.h"
+#include "fit.hpp"
 #include <atomic>
 
 namespace {
@@ -80,7 +79,7 @@ BOOL WINAPI DllMain(HMODULE module, DWORD reason, LPVOID) {
 }
 
 #define DP_ID "gtavi-daypack"
-#define DP_VERSION "0.1.1"
+#define DP_VERSION "0.1.2"
 KEROSENE_ADDON_MANIFEST(DP_ID, "Daypack", DP_VERSION, 3);
 
 extern "C" {
@@ -92,15 +91,21 @@ KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* o
 KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* api) {
     if (!api || !KEROSENE_API_HAS(api, get_state) || api->abi_major != KEROSENE_ADDON_ABI_MAJOR ||
         api->abi_minor < 3 || !api->menu_create || !api->add_action || !api->register_tick ||
-        !api->get_state || !api->subscribe || !api->notify) return KEROSENE_UNSUPPORTED_ABI;
+        !api->get_state || !api->subscribe || !api->notify || !api->add_link || !api->add_list ||
+        !api->add_int || !api->add_info || !api->item_set_list || !api->item_set_int) return KEROSENE_UNSUPPORTED_ABI;
+    menu.configure(self);
     void* ctx = api->context;
     const auto root = api->menu_create(ctx, "Daypack");
     if (!root || !api->add_action(ctx, root, "Open Daypack", "Pack or retrieve items on foot. Put down stash bags first.",
                                   openFromMenu, nullptr) ||
+        !dp::registerFitEditor(api, root, menu) ||
         !api->add_action(ctx, root, "Show / hide backpack", "Change the cosmetic for this session. Keeps all stored items.",
                          visual, nullptr) ||
         api->register_tick(ctx, monitor, nullptr) != KEROSENE_OK ||
-        !api->subscribe(ctx, KEROSENE_EVENT_EFFECTS_OFF, effectsOff, nullptr)) return KEROSENE_ERROR;
+        !api->subscribe(ctx, KEROSENE_EVENT_EFFECTS_OFF, effectsOff, nullptr)) {
+        dp::forgetFitEditor();
+        return KEROSENE_ERROR;
+    }
     if (KEROSENE_API_HAS(api, add_hotkey_row) && api->register_hotkey && api->add_hotkey_row) {
         const KeroHotkeyDescV1 desc{sizeof desc, "toggle", "Extra shortcut", "Open or close Daypack outside the menu.",
             0, 0, 0, KEROSENE_HOTKEY_KEEP_FROM_GAME, shortcut, nullptr};
@@ -112,6 +117,7 @@ KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* a
     return KEROSENE_OK;
 }
 KEROSENE_EXPORT void KEROSENE_CALL kerosene_addon_shutdown() {
+    dp::forgetFitEditor();
     host = nullptr;
     hostFlags = 0;
     deferredOpen = false;

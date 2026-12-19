@@ -2,11 +2,16 @@
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    $version = (Get-Content -Raw -LiteralPath 'workshop/workshop.json' | ConvertFrom-Json).version
+    if ($version -notmatch '^\d+\.\d+\.\d+$' -or
+        !(Select-String -Quiet -SimpleMatch -LiteralPath 'src/main.cpp' -Pattern "#define DP_VERSION `"$version`"")) {
+        throw 'Workshop version must match DP_VERSION in src/main.cpp'
+    }
     & .\build.cmd test
     if ($LASTEXITCODE -ne 0) { throw 'Build or simulation checks failed' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $dest = New-Item -ItemType Directory -Force -Path 'dist'
-    $zip = Join-Path $dest.FullName 'Daypack-v0.1.1.zip'
+    $zip = Join-Path $dest.FullName "Daypack-v$version.zip"
     $files = [ordered]@{
         'mods/Daypack.asi' = 'build/Daypack.asi'
         'docs/Daypack.ini' = 'Daypack.ini'

@@ -27,21 +27,35 @@ bool standing(const Player& player);
 bool inventory(const Player& player, Inventory& out);
 
 struct Style {
-    uint64_t model{0x73CF13E2CFB27510ull};
+    int model{1}; // One-based Daypack.ini value
     int bone{24818};
-    Vector3 offset{0.0f, -0.18f, 0.02f};
-    Vector3 rotation{};
+    std::array<int, 6> axes{0, -18, 2, 0, 0, 0}; // Right, forward, up (cm), pitch, roll, yaw (degrees)
+    static constexpr int limit(size_t i) { return i < 3 ? 100 : 360; }
+    uint64_t modelKey() const {
+        switch (model) {
+        case 2: return 0xDD8AE069395A9438ull;
+        case 3: return 0x57147A01FDD70491ull;
+        default: return 0x73CF13E2CFB27510ull;
+        }
+    }
+    bool operator==(const Style& other) const {
+        return model == other.model && bone == other.bone && axes == other.axes;
+    }
 };
 
 class Wearable {
     Object object{};
     uint64_t model{};
     Ped target{};
+    int activeBone{};
     bool ownsObject() const;
+    bool attachTo(const Player& player, const Style& style);
 public:
     bool attached(const Player& player) const;
+    bool matches(const Style& style) const { return model == style.modelKey(); }
+    const char* status() const;
     void remove();
-    bool create(const Player& player, const Style& style);
+    bool update(const Player& player, Style style);
 };
 
 } // namespace dp

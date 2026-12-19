@@ -14,9 +14,11 @@ struct Config {
 
 class Store {
     std::wstring dir;
+    std::wstring ini;
     std::wstring path(const Owner& owner) const;
 public:
     bool open(HMODULE module, Config& config);
+    bool saveStyle(const Style& style) const;
     bool load(const Owner& owner, Pack& result) const;
     bool save(const Pack& pack) const;
 };
