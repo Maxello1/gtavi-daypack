@@ -1,6 +1,5 @@
 #include "game.hpp"
 #include "nativecaller.h"
-#include <cmath>
 
 namespace dp {
 
@@ -40,26 +39,12 @@ void Wearable::remove() {
     activeBone = 0;
 }
 
-Vector3 Wearable::backPosition(const Style& style) const {
-    // Sample the current spine attachment in root space before leaving the back.
-    // The axes in Daypack.ini are bone-local and cannot be used directly here.
-    if (activeBone > 0) {
-        constexpr uint64_t relative = 0xD3651963B68394E5ull;
-        if (nativeExists(relative)) {
-            const auto pos = vh::invoke<Vector3>(coords, object, TRUE);
-            const auto p = vh::invoke<Vector3>(relative, target, pos);
-            if (std::abs(p.x) < 1.f && std::abs(p.y) < 1.f && p.z > -.4f && p.z < 1.4f &&
-                std::abs(p.y) + std::abs(p.z) > .05f) return p;
-        }
-        return {0.f, -.18f, .38f};
-    }
-    return {style.axes[0] * .01f, style.axes[1] * .01f, .36f + style.axes[2] * .01f};
-}
-
-bool Wearable::move(const Player& player, Vector3 offset, Vector3 rotation) {
+bool Wearable::alignForPlayback(const Player& player) {
+    // Both clips use the same actor frame. Give the bag track that origin once.
+    // The animation owns its movement until restore puts the fitted prop back.
     if (!attached(player)) return false;
     vh::invoke<void>(detach, object, FALSE, FALSE);
-    vh::invoke<void>(attach, object, target, 0, offset, rotation, FALSE, FALSE, FALSE, FALSE, 2);
+    vh::invoke<void>(attach, object, target, 0, Vector3{}, Vector3{}, FALSE, FALSE, FALSE, FALSE, 2);
     return vh::invoke<bool>(attachedTo, object, target);
 }
 
@@ -104,9 +89,15 @@ bool Wearable::update(const Player& player, Style style) {
 
 bool Wearable::attachTo(const Player& player, const Style& style) {
     const auto& a = style.axes;
-    const Vector3 rotation{static_cast<float>(a[3]), static_cast<float>(a[4]), static_cast<float>(a[5])};
     auto place = [&](int index) {
-        const Vector3 offset{a[0] / 100.f, a[1] / 100.f, a[2] / 100.f + (index ? 0.f : .36f)};
+        Vector3 offset{a[0] / 100.f, a[1] / 100.f, a[2] / 100.f + (index ? 0.f : .36f)};
+        Vector3 rotation{static_cast<float>(a[3]), static_cast<float>(a[4]), static_cast<float>(a[5])};
+        // The spine's long axis is local X. Compensate for the quarter turn
+        // visible on Backpack B and keep Right/Up meaningful in the editor.
+        if (index && (style.bone == 0x384D || style.bone == 0x384C)) {
+            offset = {offset.z, offset.y, -offset.x};
+            rotation.y += 90.f;
+        }
         vh::invoke<void>(attach, object, target, index, offset, rotation, FALSE, FALSE, FALSE, FALSE, 2);
         return attached(player);
     };

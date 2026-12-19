@@ -5,7 +5,7 @@
 namespace dp {
 namespace {
 
-constexpr const char* models[] = {"Backpack A", "Backpack B", "Rucksack"};
+constexpr const char* models[] = {"Backpack A (static)", "Backpack B (static)", "Rucksack"};
 constexpr const char* animationModes[] = {"Off", "Bag only", "Character + bag"};
 constexpr const char* mounts[] = {"Original", "Upper spine", "Mid spine", "Root", "Custom (INI)"};
 // ViceHook's upper-case ELF bone tags for SKEL_SPINE3 and SKEL_SPINE2.
@@ -20,7 +20,7 @@ struct Axis {
 Axis axes[] = {
     {"Right", "Move sideways. Negative goes left on the root.", 0},
     {"Forward", "Move front to back. Increase to pull a floating pack closer on the root.", 1},
-    {"Up", "Raise or lower the backpack. Spine attachments use local bone axes.", 2},
+    {"Up", "Raise or lower the backpack. Spine presets compensate for the bone's sideways orientation.", 2},
     {"Pitch", "Tilt the backpack around its local X axis.", 3},
     {"Roll", "Tilt the backpack around its local Y axis.", 4},
     {"Yaw", "Turn the backpack around its local Z axis.", 5},
@@ -114,13 +114,13 @@ bool registerFitEditor(const KeroseneApiV1* api, KeroMenu root, Menu& menu) {
     const Style& fit = menu.fit();
     const int anchor = mountIndex(fit.bone);
     if (anchor == 4) editor.custom = fit.bone;
-    editor.model = api->add_list(ctx, page, "Model", "Change only the visible prop. Storage stays the same.",
+    editor.model = api->add_list(ctx, page, "Model", "Choose Rucksack for paired carry animations. Backpacks A and B are static.",
                                  models, 3, fit.model - 1, modelChanged, nullptr);
     editor.mount = api->add_list(ctx, page, "Attachment",
         "Try a spine bone for motion. Root fallback means the requested bone was unavailable.",
         mounts, anchor == 4 ? 5u : 4u, anchor, mountChanged, nullptr);
     editor.animation = api->add_list(ctx, page, "Animations",
-        "Open Daypack on foot to try it. Bag only skips character gestures. Choose Save fit to keep this setting.",
+        "Rucksack only. On foot, open Daypack and wait for the bag to reach your left side. Save fit to keep this setting.",
         animationModes, 3, static_cast<int>(fit.animation), animationChanged, nullptr);
     if (!editor.model || !editor.mount || !editor.animation ||
         !api->add_info(ctx, page, "Preview", "An asterisk means unsaved edits. Put down stash bags and stand on foot to preview.",

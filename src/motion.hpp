@@ -4,26 +4,23 @@
 
 namespace dp {
 
-// One cosmetic interaction owns the prop trajectory and any clips it submitted.
-// The inventory can open, move an item or close without waiting for either.
+// The menu never waits for a clip. The object and character advance together.
 class Motion {
-    enum class Gesture { none, open, search, reach, close };
+    enum class Stage { loading, opening, holding, returning };
     Ped actor{};
-    Vector3 home{}, correction{};
-    float progress{};
-    uint64_t started{}, previous{}, nextPose{}, reachUntil{}, submitted{};
-    bool streaming{}, verified{}, checked{}, moved{}, wasOpen{};
-    Gesture current{};
-    void stopClip();
-    void release();
-    void gesture(Gesture wanted, uint64_t now);
+    Object prop{};
+    Stage stage{};
+    bool full{}, aligned{}, confirmed{};
+    uint64_t since{}, checkAt{};
+    uint32_t clipStart{};
+    void stopPair(const Wearable& bag);
+    bool startPair(Stage next, uint64_t now, uint32_t gameTime);
 public:
     bool active() const { return actor.valid(); }
     void begin(const Player& player, Wearable& bag, const Style& style, uint64_t now);
-    void reach(uint64_t now);
     void tick(const Player& player, Wearable& bag, const Style& style, uint64_t now, bool open);
     void finish(const Player& player, Wearable& bag, const Style& style);
-    void cancel();
+    void cancel(const Wearable& bag);
 };
 
 } // namespace dp

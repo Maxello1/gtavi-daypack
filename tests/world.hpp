@@ -28,10 +28,8 @@ struct World {
     uint32_t requestedBone{}, attachedBone{};
     Vector3 offset{}, rotation{};
     int streams{}, releases{}, plays{}, stops{};
-    uint32_t dict{}, clip{};
-    bool delayClips{}, refuseClip{}, aiming{}, failAttachment{};
-    Vector3 leftHand{-.21f, .37f, .2f};
-    Vector3 spineStart{0.f, -.18f, .38f};
+    uint32_t dict{}, clip{}, propDict{}, propClip{}, gameMs{};
+    bool delayClips{}, refuseClip{}, refuseProp{}, aiming{}, failAttachment{};
     std::string screen;
     bool shows(const char* s) const { return screen.find(s) != std::string::npos; }
     void frame() { screen.clear(); fakeHost()->blocked = 0; }
@@ -168,37 +166,44 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     case 0xCDE06B4B579D5D52: assert(n == 1); ++w.streams; break;
     case 0xFF64BF35D8009017: ret[0] = !w.delayClips; break;
     case 0xAC5CC2B9B89CEBAF: assert(w.streams > w.releases); ++w.releases; break;
+    case 0x582C0998B0981713: ret[0] = w.gameMs; break;
     case 0x593B6EB7211B62A3:
-        assert(n == 5 && a[0] == me.a && a[1] == me.b && a[4] == 3);
-        ret[0] = !w.refuseClip && w.dict == a[2] && w.clip == a[3];
-        break;
-    case 0xB818030E885E113A: {
-        assert(n == 3 && a[0] == me.a && a[1] == me.b && !w.clip && !w.bags && !w.delayClips);
-        const auto block = a[2];
-        assert(!(block % 16) && !read<uint64_t>(block, 0));
-        w.dict = read<uint32_t>(block, 8);
-        w.clip = read<uint32_t>(block, 12);
-        const auto duration = read<int32_t>(block, 40);
-        assert(duration > 0 && duration <= 15000);
-        assert(read<uint64_t>(block, 56) == (w.clip == 0x44E21C90));
-        assert(read<uint64_t>(block, 64) == 1 && read<uint64_t>(block, 72) == 0x8000);
-        assert(read<float>(block, 20) == 1.f && read<float>(block, 80) == -1.f);
-        ++w.plays;
+    case 0xB818030E885E113A:
+    case 0x2BF15FF56800C95E: {
+        const bool bag = a[0] == prop.a && a[1] == prop.b;
+        assert(bag ? w.live && !w.stale : a[0] == me.a && a[1] == me.b);
+        auto& dict = bag ? w.propDict : w.dict;
+        auto& clip = bag ? w.propClip : w.clip;
+        if (id == 0x593B6EB7211B62A3) {
+            assert(n == 5 && a[4] == 3);
+            ret[0] = !(bag ? w.refuseProp : w.refuseClip) && dict == a[2] && clip == a[3];
+        } else if (id == 0x2BF15FF56800C95E) {
+            assert(n == 5 && clip && dict == a[2] && clip == a[3]);
+            dict = clip = 0;
+            ++w.stops;
+        } else {
+            assert(n == 3 && !clip && !w.bags && !w.delayClips && w.attached);
+            assert(w.model == 0x57147A01FDD70491ull && !w.attachedBone);
+            const auto block = a[2];
+            assert(!(block % 16) && !read<uint64_t>(block, 0));
+            dict = read<uint32_t>(block, 8);
+            clip = read<uint32_t>(block, 12);
+            const auto duration = read<int32_t>(block, 40);
+            if (dict == 0xBC9CC230) {
+                assert(clip == (bag ? 0x4EEAE319u : 0x7AA5B7F4u) && duration == 4600);
+            } else {
+                assert(dict == 0xB0436A4C);
+                if (clip == (bag ? 0x974C7435u : 0x6FAD1258u)) assert(duration == 60000);
+                else assert(clip == (bag ? 0x81DFFF98u : 0x1587F52Du) && duration == 3300);
+            }
+            assert(read<uint64_t>(block, 56) == (duration == 60000));
+            assert(read<uint64_t>(block, 64) == 1 && read<uint64_t>(block, 72) == 0x8000);
+            assert(read<float>(block, 20) == 1.f && read<float>(block, 80) == -1.f);
+            ++w.plays;
+        }
         break;
     }
-    case 0x2BF15FF56800C95E:
-        assert(n == 5 && a[0] == me.a && a[1] == me.b && w.clip && w.dict == a[2] && w.clip == a[3]);
-        w.dict = w.clip = 0;
-        ++w.stops;
-        break;
-    case 0xBF1794B1E83F8039:
-        assert(n == 5 && a[2] == 0x872E);
-        std::memcpy(ret, &w.leftHand, sizeof(Vector3));
-        break;
-    case 0xD3651963B68394E5: assert(n == 4); std::memcpy(ret, a + 2, sizeof(Vector3)); break;
-    case 0x6C660BB25792A0F9:
-        if (a[0] == prop.a) std::memcpy(ret, &w.spineStart, sizeof(Vector3));
-        break;
+    case 0x6C660BB25792A0F9: break;
     case 0x41A551CEC0BD72F7:
         w.requestedBone = static_cast<uint32_t>(a[2]);
         ret[0] = static_cast<uint32_t>(w.boneIndex);

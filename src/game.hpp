@@ -29,11 +29,12 @@ bool inventory(const Player& player, Inventory& out);
 enum class Animation { off, bag, full };
 
 struct Style {
-    int model{1}; // One-based Daypack.ini value
+    int model{3}; // The player rucksack has a matching set of carry clips.
     Animation animation{Animation::full};
     int bone{24818};
     std::array<int, 6> axes{0, -18, 2, 0, 0, 0}; // Right, forward, up (cm), pitch, roll, yaw (degrees)
     static constexpr int limit(size_t i) { return i < 3 ? 100 : 360; }
+    bool rucksack() const { return model == 3; }
     uint64_t modelKey() const {
         switch (model) {
         case 2: return 0xDD8AE069395A9438ull;
@@ -57,8 +58,8 @@ public:
     bool attached(const Player& player) const;
     bool matches(const Style& style) const { return model == style.modelKey(); }
     const char* status() const;
-    Vector3 backPosition(const Style& style) const;
-    bool move(const Player& player, Vector3 offset, Vector3 rotation);
+    Object verifiedObject() const { return ownsObject() ? object : Object{}; }
+    bool alignForPlayback(const Player& player);
     bool restore(const Player& player, const Style& style);
     void remove();
     bool update(const Player& player, Style style);

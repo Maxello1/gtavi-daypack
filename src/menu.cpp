@@ -43,7 +43,7 @@ const char* Menu::fitStatus() const {
 }
 
 void Menu::suspend() {
-    motion.cancel();
+    motion.cancel(bag);
     bag.remove();
     stable = {};
     opened = waiting = settled = opening = false;
@@ -58,7 +58,7 @@ void Menu::suspend() {
 void Menu::showBag(bool show) {
     visible = show;
     if (!show) {
-        motion.cancel();
+        motion.cancel(bag);
         bag.remove();
     } else nextSpawn = 0;
 }
@@ -150,7 +150,6 @@ void Menu::resolve(uint64_t now, bool confirm) {
     if (!persist(after, now)) return;
     waiting = settled = false;
     lastMove = now;
-    if (moved && automatic) motion.reach(now);
     if (moved) say(std::string(put ? "Packed  " : "Retrieved  ") + item->name, now);
     else say("Unchanged inventory. Transfer cancelled", now);
     updateRows();
@@ -284,7 +283,6 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
             blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
             if (!pending()) {
                 if (keys & tab) {
-                    motion.reach(now);
                     page = page == Direction::put ? Direction::take : Direction::put;
                     cursor = 0;
                     message.clear();
