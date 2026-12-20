@@ -31,10 +31,14 @@ inline Frame rotation(Vector3 a) {
             {-sz*cx, cz*cx, sx}, {cz*sy+sz*sx*cy, sz*sy-cz*sx*cy, cx*cy}};
 }
 
-// Author the mount in player space. Root yaw deliberately stays at 181
-// instead of being wrapped through an Euler conversion at the half turn.
+// Root is a manual alternative. If the measured mount is unavailable,
+// keep the user's trim relative to the root preset.
 inline Mount root(const Player& player, const Style& style) {
-    const auto& a = style.axes;
+    auto a = style.axes;
+    if (style.rucksack() && style.bone == Style::topSpine) {
+        a[1] += Style::onRoot[1] - Style::shoulder[1];
+        a[5] += Style::onRoot[5] - Style::shoulder[5];
+    }
     const float z = style.rucksack() ? (player.owner.actor == lucia ? .425f : .465f) : .36f;
     return {{a[0]/100.f, a[1]/100.f, z + a[2]/100.f},
             {float(a[3]), float(a[4]), (style.rucksack() ? 180.f : 0.f) + a[5]}};
@@ -44,6 +48,17 @@ inline Mount root(const Player& player, const Style& style) {
 // while an idle, turn or menu animation is in progress.
 inline Mount spine(const Style& style) {
     const auto& a = style.axes;
+    if (style.rucksack() && style.bone == Style::topSpine) {
+        // Dealer's Choice, visible on foot. SKEL_Spine4 axes in the
+        // character's frame are up, forward and left. Keep the measured
+        // orientation in bone space and apply trim in the pack's axes.
+        const Vector3 origin{.155f + a[2]/100.f, a[1]/100.f, -a[0]/100.f};
+        const Vector3 base{0.f,-90.f,-176.f};
+        if (!a[3] && !a[4] && !a[5]) return {origin,base};
+        const auto mount = rotation(base);
+        const auto trim = rotation({float(a[3]),float(a[4]),float(a[5])});
+        return {origin, Frame{mount.world(trim.right),mount.world(trim.forward),mount.world(trim.up)}.angles()};
+    }
     Vector3 p{a[2]/100.f,a[1]/100.f,-a[0]/100.f};
     if (!style.rucksack()) return {p,{float(a[3]),90.f+a[4],float(a[5])}};
     const Frame f = rotation({float(a[3]),float(a[4]),180.f+a[5]});

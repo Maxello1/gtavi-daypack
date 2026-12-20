@@ -12,7 +12,14 @@ constexpr uint64_t exists = 0xD1F0E9882BD42914, modelOf = 0x6DEF2C9A2589560C,
     freeze = 0x294E68AB82610485, worldPoint = 0x4F1ED7B7E7660CD7,
     localPoint = 0xD3651963B68394E5, rotationOf = 0x3CD34B701F635079,
     setPos = 0x53E25C7ADC65CCAE, setAngles = 0x0121BBE16337CEB2, headingOf = 0x91D0AAF83DCF226A,
-    detach = 0x4071352C9B321629, erase = 0x42E65B68B32C7387;
+    detach = 0x4071352C9B321629, erase = 0x42E65B68B32C7387,
+    joint = 0xBF1794B1E83F8039;
+constexpr int handTag = 0x934D; // PH_L_Hand, the prop socket, distinct from SKEL_L_Hand.
+
+bool closeEnough(Vector3 a, Vector3 b, float radius) {
+    const auto delta = rig::sub(a,b);
+    return rig::dot(delta,delta) < radius*radius;
+}
 }
 
 bool Wearable::ownsObject() const {
@@ -47,6 +54,52 @@ void Wearable::remove() {
 
 bool Wearable::animating(const Player& player) const {
     return moving && target == player.ped && ownsObject() && !vh::invoke<bool>(attachedTo, object, target);
+}
+
+bool Wearable::hasGripSocket() const {
+    if (!nativeExists(joint) || !nativeExists(worldPoint)) return false;
+    const int index = vh::invoke<int>(boneIndex,target,handTag);
+    return index > 0 && index < 65535;
+}
+
+bool Wearable::gripReady(float& closest) const {
+    // Sample only during the reach. Never snap to an idle hand, a
+    // collapsed bone frame or a socket facing away from the pack.
+    const auto socket = [&](Vector3 v) { return vh::invoke<Vector3>(joint,target,handTag,v); };
+    const auto pack = [&](Vector3 v) { return vh::invoke<Vector3>(worldPoint,object,v); };
+    const auto hand = socket({}), pivot = pack({});
+    const auto delta = rig::sub(hand,pivot);
+    const float d2 = rig::dot(delta,delta);
+    if (d2 < closest*closest) closest = std::sqrt(d2);
+    if (!(d2 < .12f*.12f)) return false;
+    for (auto axis : {Vector3{0,.25f,0},Vector3{0,0,.25f}}) {
+        const auto h = rig::scale(rig::sub(socket(axis),hand),4.f);
+        const auto b = rig::scale(rig::sub(pack(axis),pivot),4.f);
+        if (!(std::abs(rig::dot(h,h)-1.f)<.1f && std::abs(rig::dot(b,b)-1.f)<.1f &&
+              rig::dot(h,b)>.82f)) return false;
+    }
+    return true;
+}
+
+bool Wearable::grip() {
+    const int index = vh::invoke<int>(boneIndex,target,handTag);
+    if (index <= 0 || index >= 65535) return false;
+    vh::invoke<void>(detach,object,FALSE,FALSE);
+    if (vh::invoke<bool>(attachedTo,object,target)) return false;
+    vh::invoke<void>(attach,object,target,index,Vector3{},Vector3{},FALSE,FALSE,FALSE,FALSE,2);
+    return vh::invoke<bool>(attachedTo,object,target);
+}
+
+bool Wearable::nearBack(const Player& player, const Style& style) const {
+    auto fit = rig::root(player,style);
+    Vector3 back{};
+    if (activeBone > 0) {
+        if (activeBone == Style::topSpine || activeBone == 0x384D || activeBone == 0x384C)
+            fit = rig::spine(style);
+        else fit.position.z = style.axes[2]/100.f;
+        back = vh::invoke<Vector3>(joint,target,activeBone,fit.position);
+    } else back = vh::invoke<Vector3>(worldPoint,target,fit.position);
+    return closeEnough(back,vh::invoke<Vector3>(worldPoint,object,Vector3{}),.10f);
 }
 
 bool Wearable::alignForPlayback(const Player& player, const Style& style, Mount& worn) {
@@ -160,7 +213,8 @@ bool Wearable::attachTo(const Player& player, const Style& style) {
         if (index > 0 && index < 65535) {
             auto fit = rig::root(player,style);
             fit.position.z = style.axes[2]/100.f;
-            if (style.bone == 0x384D || style.bone == 0x384C) fit = rig::spine(style);
+            if (style.bone == Style::topSpine || style.bone == 0x384D || style.bone == 0x384C)
+                fit = rig::spine(style);
             if (place(index,fit)) {
                 activeBone = style.bone;
                 return true;

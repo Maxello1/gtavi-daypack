@@ -6,11 +6,11 @@ namespace dp {
 namespace {
 
 constexpr const char* models[] = {"Backpack A (static)", "Backpack B (static)", "Rucksack"};
-constexpr const char* animationModes[] = {"Off", "Bag only", "Steady carry", "Native pair (test)"};
-constexpr const char* mounts[] = {"Root", "Upper spine", "Mid spine", "Custom (INI)"};
-constexpr const char* strapModes[] = {"On bag", "Outfit WS05", "Outfit regular"};
-// ViceHook's upper-case ELF bone tags for SKEL_SPINE3 and SKEL_SPINE2.
-constexpr int mountTags[] = {0, 0x384D, 0x384C};
+constexpr const char* animationModes[] = {"Off", "Bag only", "Steady carry", "Native pair (test)", "Hand carry"};
+constexpr const char* mounts[] = {"Root", "Upper spine", "Mid spine", "Top spine", "Custom (INI)"};
+constexpr const char* strapModes[] = {"On bag", "Outfit WS05", "Outfit regular", "Dealer's Choice"};
+constexpr int mountTags[] = {0, 0x384D, 0x384C, Style::topSpine};
+constexpr int customIndex = 4;
 struct Axis {
     const char* label;
     const char* help;
@@ -35,8 +35,8 @@ struct Editor {
 } editor;
 
 int mountIndex(int tag) {
-    for (int i = 0; i < 3; ++i) if (tag == mountTags[i]) return i;
-    return 3;
+    for (int i = 0; i < customIndex; ++i) if (tag == mountTags[i]) return i;
+    return customIndex;
 }
 
 void sync(const Style& fit);
@@ -47,24 +47,32 @@ void KEROSENE_CALL modelChanged(void*, int32_t index) {
 }
 
 void KEROSENE_CALL strapsChanged(void*, int32_t index) {
-    if (!editor.menu || editor.syncing || index < 0 || index > 2) return;
+    if (!editor.menu || editor.syncing || index < 0 || index > 3) return;
     auto next = editor.menu->fit();
     next.straps = static_cast<Straps>(index);
     editor.menu->preview(next, GetTickCount64());
 }
 
 void KEROSENE_CALL animationChanged(void*, int32_t index) {
-    if (!editor.menu || editor.syncing || index < 0 || index > 3) return;
+    if (!editor.menu || editor.syncing || index < 0 || index > 4) return;
     auto next = editor.menu->fit();
     next.animation = static_cast<Animation>(index);
     editor.menu->preview(next, GetTickCount64());
 }
 
 void KEROSENE_CALL mountChanged(void*, int32_t index) {
-    if (!editor.menu || editor.syncing || index < 0 || index > 3 || (index == 3 && editor.custom < 0)) return;
+    if (!editor.menu || editor.syncing || index < 0 || index > customIndex ||
+        (index == customIndex && editor.custom < 0)) return;
     auto next = editor.menu->fit();
-    next.bone = index == 3 ? editor.custom : mountTags[index];
-    editor.menu->preview(next, GetTickCount64());
+    const int tag = index == customIndex ? editor.custom : mountTags[index];
+    if (next.rucksack()) {
+        if (next.bone == Style::topSpine && tag == 0 && next.axes == Style::shoulder)
+            next.axes = Style::onRoot;
+        if (next.bone == 0 && tag == Style::topSpine && next.axes == Style::onRoot)
+            next.axes = Style::shoulder;
+    }
+    next.bone = tag;
+    sync(next);
 }
 
 void KEROSENE_CALL adjust(void* user, int32_t value) {
@@ -97,6 +105,10 @@ void KEROSENE_CALL revert(void*) {
     if (editor.menu) sync(editor.menu->savedFit());
 }
 
+void KEROSENE_CALL missionFit(void*) {
+    if (editor.menu) sync(Style{});
+}
+
 void KEROSENE_CALL reset(void*) {
     if (!editor.menu) return;
     Style defaults{};
@@ -122,18 +134,21 @@ bool registerFitEditor(const KeroseneApiV1* api, KeroMenu root, Menu& menu) {
         "Preview the model, position and rotation on foot. Save fit to keep your changes.", page)) return false;
     const Style& fit = menu.fit();
     const int anchor = mountIndex(fit.bone);
-    if (anchor == 3) editor.custom = fit.bone;
+    if (anchor == customIndex) editor.custom = fit.bone;
+    if (!api->add_action(ctx, page, "Dealer's Choice fit",
+        "Preview the rucksack, top spine placement and matching outfit straps. Save fit to keep it.", missionFit, nullptr))
+        return false;
     editor.model = api->add_list(ctx, page, "Model", "Choose Rucksack for carry animations. Backpacks A and B are static.",
                                  models, 3, fit.model - 1, modelChanged, nullptr);
     editor.mount = api->add_list(ctx, page, "Attachment",
-        "Root gives a repeatable fit. Reset fit restores the current model's default position and angles.",
-        mounts, anchor == 3 ? 4u : 3u, anchor, mountChanged, nullptr);
+        "Top spine follows shoulder movement. Root uses a fixed height. Reset fit restores this model's placement.",
+        mounts, anchor == customIndex ? 5u : 4u, anchor, mountChanged, nullptr);
     editor.straps = api->add_list(ctx, page, "Straps",
-        "Try a temporary outfit layer on foot. WS05 uses the fixed straps. Regular lets clothing choose the shape. On bag removes this layer.",
-        strapModes, 3, static_cast<int>(fit.straps), strapsChanged, nullptr);
+        "Dealer's Choice uses Jason's mission straps or Lucia's matching preset. On bag leaves clothing alone.",
+        strapModes, 4, static_cast<int>(fit.straps), strapsChanged, nullptr);
     editor.animation = api->add_list(ctx, page, "Animations",
-        "Steady carry moves the rucksack with the character. Native pair also plays the prop clip and can distort the bag.",
-        animationModes, 4, static_cast<int>(fit.animation), animationChanged, nullptr);
+        "Hand carry follows the left hand when it reaches the bag. Off keeps it worn. Steady carry and Native pair are older tests.",
+        animationModes, 5, static_cast<int>(fit.animation), animationChanged, nullptr);
     if (!editor.model || !editor.mount || !editor.animation || !editor.straps ||
         !api->add_info(ctx, page, "Preview", "An asterisk means unsaved edits. Put down stash bags and stand on foot to preview.",
                        status, nullptr)) return false;
@@ -146,7 +161,7 @@ bool registerFitEditor(const KeroseneApiV1* api, KeroMenu root, Menu& menu) {
     }
     return api->add_action(ctx, page, "Save fit", "Keep this model, fit and animation setting for both characters.", save, nullptr) &&
            api->add_action(ctx, page, "Revert", "Discard unsaved edits and return to the last saved fit.", revert, nullptr) &&
-           api->add_action(ctx, page, "Reset fit", "Restore Root and the current model's position and rotation. Rucksack uses +1 degree of yaw.",
+           api->add_action(ctx, page, "Reset fit", "Restore this model's attachment, position and rotation. Keep the strap and motion settings.",
                            reset, nullptr);
 }
 

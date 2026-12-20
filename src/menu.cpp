@@ -23,7 +23,6 @@ void Menu::start(HMODULE module) {
 Style Menu::forModel(int model) const {
     auto next = fittings.at(model-1);
     next.animation = config.style.animation;
-    next.straps = config.style.straps;
     return next;
 }
 
@@ -55,6 +54,7 @@ const char* Menu::fitStatus() const {
     if (fitFailed) return "Unavailable";
     if (!stable.ped.valid()) return "Paused";
     if (fitDirty) return "Updating";
+    if (bag.rootFallback()) return bag.status();
     if (const auto label = straps.status()) return label;
     return bag.status();
 }
@@ -296,7 +296,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         }
         // Outfit pieces are worn only while the pack sits on the back.
         // Make all wardrobe calls on the script thread, never the fit editor.
-        if (config.style.straps != Straps::builtIn && visible && clear && !motion.active() &&
+        if (config.style.straps != Straps::builtIn && visible && clear && motion.onBack() &&
             !fitDirty && !fitFailed && bag.attached(player))
             straps.update(player,config.style.straps,now);
         else straps.clear();
@@ -321,6 +321,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         }
     }
     motion.tick(stable, bag, config.style, now, opened);
+    if (!motion.onBack()) straps.clear();
     redraw(now);
 }
 

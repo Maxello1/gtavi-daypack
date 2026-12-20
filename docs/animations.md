@@ -1,40 +1,30 @@
-# Rucksack playback in Daypack 0.1.6
+# Daypack 0.1.7 · Dealer’s Choice fit
 
-Choose **Kerosene → Addons → Daypack → Backpack fit → Rucksack**. Select **Steady carry**, **Reset fit** and **Straps → On bag**. Stand still on foot, press **F10**, wait five seconds, close and wait for the return. Repeat with **Outfit WS05**. No item transfer is needed.
+Choose **Kerosene → Addons → Daypack → Backpack fit → Dealer’s Choice fit**. Stand still with both stash bags put away. Press **F10**, watch the left shoulder for five seconds, close the menu and wait for the return. You can try both tabs without moving any inventory. Use **Revert** to discard changes or **Save fit** to keep them.
 
-## Back placement
+## What the mission showed
 
-The player rucksack is `prop_am_con_bag_player_rucksack_01a`. Its resting strap loops face local −Y. Root turns this model 180° and adds the editor’s +1° yaw correction. The pivot sits 12 cm behind the player and 46.5 cm above Jason’s root or 42.5 cm above Lucia’s. Walking, turning and switching models cannot recalibrate these values. The previous automatic mount could change between a spine bone and Root as the pose changed.
+In a local playthrough of Dealer’s Choice on game build 1.0.2.1, the pickup, walk, handoff and retrieval identified the following items. All references resolve inside the game.
 
-Each model retains its own preview adjustments until unload. **Save fit** persists only the selected model and its settings. The old automatic rucksack mount migrates to Root. Previous custom adjustments can still affect placement. Use **Reset fit** followed by **Save fit** to start over.
-
-## Clothing options
-
-The following names come from `packs.rpf` on build 1.0.2.1. The game expects a clothing item key for each piece. A drawable name alone is insufficient to equip it on a player.
-
-| Character | Drawable | Daypack support |
-| --- | --- | --- |
-| Jason | `bagstrapbackpack_mb1_000_regular_ws05_full` | Outfit WS05 tries kit `016E474B` |
-| Lucia | `bagstrapbackpack_fb1_000_regular_ws05_full` | Outfit WS05 tries kit `67CEEB4C` |
-| Jason | `backpackhiking_mr1_000_regular_ws01_full` | No matching player kit verified |
-| Lucia | `backpacksling_fr1_000_small_ws01_full` | No matching player kit verified |
-
-**Outfit regular** tries the multi-state strap kits `EAAB6B3D` and `C8E21801` respectively. The [Kerosene clothing loader](https://github.com/ACDevkit/Kerosene/blob/v0.14.0-alpha/src/metaped.cpp) is the reference for loading one accessory. The prop keeps its existing loops, so overlapping straps are possible. Both clothing options need in-game testing. The full hiking and sling drawables are absent from Daypack’s model list.
-
-| Preview | Meaning |
+| Observation | Daypack behavior |
 | --- | --- |
-| On root / On bone | The prop is attached at the selected mount. |
-| Root fallback | The selected bone could not be used. |
-| Loading straps | Waiting for the game to load or confirm the accessory. |
-| Outfit straps | The requested item is present on the character. Check the fit visually. |
-| Straps occupied | A bag or straps already occupy the outfit. Daypack leaves them alone. |
-| Bag straps only | The accessory could not be loaded or verified. The prop still works. |
+| The bag attached to Jason and occupied a real carry slot. Its model was `prop_am_con_bag_player_rucksack_01a` (`57147A01FDD70491`). | Use the same model for a cosmetic prop. Leave both carry slots available. The model alone does not establish a color or material preset. |
+| Jason gained strap item `905B7B49` in category `36F78B53` when the pack went on. It disappeared when the pack was hidden and at the handoff. | Try this strap item only while the pack is worn. Check the clothing record before removal. Leave pre-existing or replacement pieces alone. |
+| The female strap kit `FFF96E64` has the same garment preset `4DD51016` in the clothing catalog. | Try it on Lucia. This pairing and the shared spine placement are unverified on her. |
+| The bag tracked `SKEL_Spine4` (tag `384E`) closely on foot. | Resolve the bone on the current character. Use a fixed local position of (15.5, −13, 0) cm and angles of (0, −90, −176) degrees before user adjustments. |
+| During the pickup from the car, the bag briefly tracked `PH_L_Hand` (tag `934D`). | Check hand position and orientation during the reach. Attach the prop to this socket only when they line up. |
 
-The default **On bag** leaves outfits alone. The extra layer is temporary while the pack is on the back. Daypack checks the character and the specific clothing record before taking its own piece off. If a wardrobe change replaces it, Daypack leaves the replacement in place.
+The bone placement is an estimate. In a 238-sample on-foot recording, the top spine gave 2.22 cm position scatter and 2.12° rotation scatter. Root gave 5.93 cm and 10.2°. The final checkpoint before the handoff showed the same top spine placement within 4 mm of that recording’s average. The measurement excludes the handoff, the pickup and time in the car.
 
-## Playback sequence
+## Fit controls
 
-These are clip names and durations listed by [SixNG](https://github.com/holdmysocks/SixNG/releases/tag/v0.53.1) for Xbox Series build 1.0.2.1. Both dictionaries begin with `gameplay@interaction_prop@carry@med_rucksack@default@`.
+**Top spine** uses the measured placement. The editor shows the forward distance and adjustments to height, lateral position and rotation. If the mount is missing, **Root fallback** uses a height of 46.5 cm for Jason or 42.5 cm for Lucia, 12 cm behind the root with a yaw adjustment of −1°. **Reset fit** restores the selected model’s placement and keeps the motion and strap settings. The **Dealer’s Choice fit** action restores all four choices together.
+
+**Outfit WS05** uses kits `016E474B` and `67CEEB4C`. **Outfit regular** uses `EAAB6B3D` and `C8E21801`. **On bag** leaves the outfit alone. The prop’s built-in loops remain visible, so some clothing can show overlapping straps. If the preview says **Straps occupied**, the outfit already has a bag or straps. **Bag straps only** means the game could not load or verify the extra piece. The optional clothing layer follows the [Kerosene clothing loader](https://github.com/ACDevkit/Kerosene/blob/v0.14.0-alpha/src/metaped.cpp).
+
+## Motion and limits
+
+The recorder saw the game request carry configuration `F2ED335C`. It did not identify the individual mission clips. Daypack uses the following existing gameplay clips with [ViceHook’s scripted playback interface](https://github.com/0x000NULL/vicehook/blob/v0.20.0/menu/pages/animations.cpp#L25-L45). The dictionary prefix is `gameplay@interaction_prop@carry@med_rucksack@default@`.
 
 | Action | Dictionary suffix | Character | Rucksack | Duration |
 | --- | --- | --- | --- | --- |
@@ -42,21 +32,13 @@ These are clip names and durations listed by [SixNG](https://github.com/holdmyso
 | Hold under the left arm | `underarm@lh` | `grip` | `grip_rucksack` | 5.00 s per loop |
 | Put it back with both hands | `underarm@lh` | `trans_to_back_2h` | `trans_to_back_2h_rucksack` | 3.30 s |
 
-**Steady carry** uses only the character column. Daypack detaches the prop once and controls its position and rotation until the return. The path follows player turns even while browsing. Identical world poses issue no new position or rotation writes. The pack reattaches to the selected mount after the return. A stash pickup removes the cosmetic.
+**Hand carry** uses only the character clips. The pack stays on the back until the left hand approaches within 12 cm with matching orientation. If the reach misses, the motion stops and the menu stays usable. On return the prop switches back when it approaches the spine, with a timed fallback. Hand carry never writes the bag’s world rotation, runs a second prop track or starts a carry task. The older **Steady carry**, **Bag only** and **Native pair** modes remain available for comparison.
 
-**Bag only** follows that path without loading any clips. **Native pair (test)** also uses the rucksack column. The object track can twist the bag. **Off** disables motion. The hold is a carry pose. No unzip or rummaging animation plays.
+Cal’s apartment scene lists a different gaming backpack (`prop_am_cs_gamingbackpack_01a`) and a laptop. The recorder watched the player and did not capture Cal’s gestures. The scene catalog lists coordinated character and prop tracks. No separate rummaging loop was verified. Daypack starts no story scene and includes no game assets.
 
-## Story references
+## What to verify
 
-- [Dealer’s Choice](https://six.mics.dev/missions/clb-deal) uses mission code `CLB_DEAL`. Jason [wears a red BIGNESS pack](https://allthings.how/gta-6-dealers-choice-walkthrough/), [hands it over and retrieves it from a car](https://theleonida.com/guides/gta-6-dealers-choice-walkthrough). In the local story scene catalog, `ig6_buy_goods` lists seven characters and `ig12_sell_goods` lists six. The one-character `ig15_pickup_money_from_car_rs1` identifies Jason. It is a useful pickup reference but depends on the car context. The exact mission preset is unconfirmed.
-- [Delivery Method](https://allthings.how/gta-6-delivery-method-walkthrough/) puts the Hotbox delivery bag on Jason's back. It is a courier rig.
-- [Heavy Lifting](https://www.videogameschronicle.com/guide/gta-6-heavy-lifting-walkthrough/) has Lucia search a backpack inside a locker. The separate `bil_red@ig18_player_loot_backpack` scene from [Caught Slipping](https://www.leonidapedia.wiki/missions/caught-slipping) lists [Lucia's character model](https://kerosene.gg/research/peds/jason-and-lucia/) in both records. These are leads for a future search interaction.
-
-Daypack starts no mission or story scene. It uses [ViceHook's scripted animation layout](https://github.com/0x000NULL/vicehook/blob/v0.20.0/menu/pages/animations.cpp#L25-L45) and [stops clips by dictionary and name](https://hexm.net/gta6-nativedb/task/stop_anim_task/). The game supplies the assets. The package contains no game files.
-
-## Test notes
-
-- Look from behind and from the side. Check the straps, the left arm, where the bag sits while browsing and whether the saved fit returns.
-- Check `mods/ViceHook.log` for `[Daypack] Character and steady carry playing`. This confirms that the character clip reported playback. A missing clip or a load timeout should leave storage usable. If alignment is wrong, include the model, attachment, offsets, character, outfit and a side view.
-- Try closing early, reopening during the return, starting to walk, and picking up a stash bag. The menu releases input immediately on close. If stationary, the transition can finish. Picking up another bag must leave both real slots available.
-- Offline checks sample opening and return every 20 ms on two simulated rigs. They check strap orientation, the two root heights, model swaps, yaw wraparound, movement continuity, a simplified torso boundary, fallback mounts and item transfers during playback. These checks cannot verify how an outfit, strap or hand looks in-game.
+- Record a side and rear view while standing, walking, turning and opening storage. Check whether straps sit over both shoulders and whether the bag turns over. Try the same outfit with **On bag**.
+- Look for `[Daypack] Rucksack attached to PH_L_Hand` in `mods/ViceHook.log`. A missed reach reports the closest distance if available. Attach these lines when reporting a problem.
+- Close early, reopen during return, switch characters and pick up a real bag. The pack should disappear for the real pickup. The menu releases input immediately on close.
+- The offline suite checks attachment requests, grip alignment, interrupted motion, inventory transfers and stash safety. A simulated hand cannot confirm how the gameplay clips look, whether the straps load or what color the bag will be.

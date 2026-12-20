@@ -2,6 +2,7 @@
 #include "nativecaller.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace dp {
 namespace {
@@ -97,6 +98,10 @@ void Motion::finish(const Player& player, Wearable& bag, const Style& style) {
 void Motion::begin(const Player& player, Wearable& bag, const Style& style, uint64_t now) {
     if (active() || style.animation == Animation::off || !style.rucksack() ||
         !bag.matches(style) || !bag.attached(player) || busy(player)) return;
+    if (style.animation == Animation::hand && !bag.hasGripSocket()) {
+        logLine("[Daypack] Hand socket unavailable. Keeping fitted pack");
+        return;
+    }
     if (style.animation != Animation::bag) {
         for (auto id : {request, loaded, unload, play, stop, playing}) {
             if (!nativeExists(id)) {
@@ -108,6 +113,7 @@ void Motion::begin(const Player& player, Wearable& bag, const Style& style, uint
     actor = player.ped;
     prop = bag.verifiedObject();
     paired = style.animation == Animation::paired;
+    hand = style.animation == Animation::hand;
     full = style.animation != Animation::bag;
     since = now;
     if (full) {
@@ -124,8 +130,7 @@ bool Motion::startPair(Stage next, uint64_t now, uint32_t gameTime) {
     settings.dict = c.dict;
     settings.duration = static_cast<int>(c.loop ? c.ms * 12 : c.ms);
     settings.loop = c.loop ? 1 : 0;
-    // The optional native pair also deforms the prop. The default keeps
-    // the object rigid so its root track cannot fight the carry mount.
+    // Only the older paired mode runs a separate motion on the prop.
     if (paired) {
         settings.clip = c.bag;
         vh::invoke<void>(play, prop, &settings);
@@ -136,6 +141,7 @@ bool Motion::startPair(Stage next, uint64_t now, uint32_t gameTime) {
         vh::invoke<void>(play, actor, &person);
     }
     stage = next;
+    if (next == Stage::opening) closest = 10.f;
     clipStart = gameTime;
     checkAt = now + 280;
     confirmed = false;
@@ -184,7 +190,7 @@ bool Motion::position(Wearable& bag, uint32_t elapsed) {
 void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint64_t now, bool open) {
     if (!active()) return;
     if (actor != player.ped || prop != bag.verifiedObject() ||
-        !(aligned ? bag.animating(player) : bag.attached(player)) || busy(player)) {
+        !(aligned && !hand ? bag.animating(player) : bag.attached(player)) || busy(player)) {
         finish(player, bag, style);
         return;
     }
@@ -200,8 +206,8 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
             }
             return;
         }
-        aligned = true;
-        if (!bag.alignForPlayback(player, style, worn) || !startPair(Stage::opening, now, clock))
+        aligned = !hand;
+        if ((aligned && !bag.alignForPlayback(player, style, worn)) || !startPair(Stage::opening, now, clock))
             finish(player, bag, style);
         return;
     }
@@ -209,7 +215,7 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
     const auto& c = pairs[static_cast<int>(stage)];
     const uint32_t elapsed = clock - clipStart;
     const uint32_t end = c.loop ? c.ms * 11 : c.ms;
-    if (!position(bag, elapsed)) {
+    if (!hand && !position(bag, elapsed)) {
         finish(player, bag, style);
         return;
     }
@@ -224,10 +230,43 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
             finish(player, bag, style);
             return;
         }
-        if (!confirmed && stage == Stage::opening)
+        if (!confirmed && stage == Stage::opening && !hand)
             logLine(paired ? "[Daypack] Native pair playing" :
                     full ? "[Daypack] Character and steady carry playing" : "[Daypack] Steady carry only");
         confirmed = true;
+    }
+
+    // Stay on the spine until the character clip actually reaches the
+    // rucksack. The engine then moves the prop with the socket. This mode
+    // never freezes the prop, writes a world transform or claims a carry slot.
+    if (hand && stage == Stage::opening && !aligned) {
+        if (elapsed > 1500) {
+            char msg[128]{};
+            if (closest < 10.f)
+                std::snprintf(msg,sizeof msg,"[Daypack] Hand missed the fitted pack. Closest %.1f cm (%s)",
+                              closest*100.f,closest < .12f ? "angle or clip" : "distance");
+            logLine(*msg ? msg : "[Daypack] No usable hand samples. Keeping fitted pack");
+            finish(player,bag,style);
+            return;
+        }
+        if (bag.gripReady(closest) && isPlaying(actor,c.dict,c.person)) {
+            aligned = true;
+            if (!bag.grip()) {
+                logLine("[Daypack] Hand attachment unavailable. Restoring fit");
+                finish(player,bag,style);
+                return;
+            }
+            logLine("[Daypack] Rucksack attached to PH_L_Hand");
+        }
+    }
+    if (hand && stage == Stage::returning && aligned && elapsed >= 450 &&
+        (elapsed >= 1600 || bag.nearBack(player,style))) {
+        aligned = false;
+        if (!bag.restore(player,style)) {
+            cancel(bag);
+            bag.remove();
+            return;
+        }
     }
 
     // Closing gives control back straight away. Finish the current transition

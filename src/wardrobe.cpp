@@ -7,7 +7,7 @@ namespace dp::wardrobe {
 namespace {
 constexpr uintptr_t resolve = 0x0526E340, meta = 0x00FE83B0, makeKey = 0x01A67930,
                     resident = 0x019E4DD0, requestAsset = 0x007A0E80;
-constexpr uint32_t strapCategory = 0x36F78B53, backCategory = 0xA0D27180;
+constexpr uint32_t strapCategory = 0x36F78B53, backCategory = 0xA0D27180, carryCategory = 0x9EE0C21A;
 bool faulted{};
 
 template<typename T> T field(uintptr_t object, size_t offset) {
@@ -69,7 +69,7 @@ bool read(Ped target, Slot& worn) {
             const auto def = field<uintptr_t>(entry,0);
             if (!def) return false;
             const auto cat = field<uint32_t>(def,0x54);
-            if (cat == backCategory) worn.another = true;
+            if (cat == backCategory || cat == carryCategory) worn.another = true;
             if (cat != strapCategory) continue;
             if (worn.item) worn.another = true;
             worn.item = field<uint32_t>(def,0x50);

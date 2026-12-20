@@ -15,6 +15,7 @@ try {
     $files = [ordered]@{
         'mods/Daypack.asi' = 'build/Daypack.asi'
         'docs/Daypack.ini' = 'Daypack.ini'
+        'docs/animations.md' = 'docs/animations.md'
         'README.md' = 'README.md'
         'licenses/DeepPockets-LICENSE.txt' = 'notices/DeepPockets-LICENSE.txt'
         'licenses/Kerosene-LICENSE.txt' = 'notices/Kerosene-LICENSE.txt'

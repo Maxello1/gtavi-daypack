@@ -4,11 +4,15 @@
 namespace dp::wardrobe {
 namespace {
 constexpr uint64_t equip = 0x33E80177B03DA5B6, takeOff = 0xD91AA37E72B91618, exists = 0xD1F0E9882BD42914;
+constexpr uint64_t carried = 0xB0D3D66927F932D5, modelOf = 0x6DEF2C9A2589560C;
 
 // packs.rpf KitName values, not drawable IDs. The single-state fb1 and
 // mb1 entries select WS05 directly. The regular kits have outfit states.
 uint32_t itemFor(uint32_t actor, Straps mode) {
     if (actor != jason && actor != lucia) return 0;
+    // Jason's observed strap kit and the female kit with the same
+    // garment preset (4DD51016). Neither is a player carry item.
+    if (mode == Straps::mission) return actor == jason ? 0x905B7B49 : 0xFFF96E64;
     if (mode == Straps::ws05) return actor == jason ? 0x016E474B : 0x67CEEB4C;
     if (mode == Straps::outfit) return actor == jason ? 0xEAAB6B3D : 0xC8E21801;
     return 0;
@@ -30,8 +34,14 @@ void Layer::clear() {
     // Refuse to remove a pre-existing, replacement or ambiguous piece.
     if (submitted && target.valid() && vh::invoke<bool>(exists,target)) {
         Slot cur{};
-        if (ours && read(target,cur) && cur.item == wanted && cur.record == ours && !cur.another)
-            vh::invoke<void>(takeOff,target,wanted);
+        if (ours && read(target,cur) && cur.item == wanted && cur.record == ours && !cur.another) {
+            // A real pickup can reuse the same strap record. Relinquish
+            // it to that rucksack until the game takes it off.
+            const auto real = vh::invoke<Entity>(carried,target);
+            if (!real.valid() || (vh::invoke<bool>(exists,real) &&
+                                  vh::invoke<uint64_t>(modelOf,real) != Style::rucksackKey))
+                vh::invoke<void>(takeOff,target,wanted);
+        }
     }
     *this = {};
 }

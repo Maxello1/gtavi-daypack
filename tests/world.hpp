@@ -2,6 +2,7 @@
 
 #include "host.hpp"
 #include "menu.hpp"
+#include "shoulders.hpp"
 #include <cassert>
 #include <cstring>
 
@@ -24,6 +25,7 @@ struct World {
     bool inCar{}, handling{}, carrying{}, interrupted{}, stale{}, attached{}, live{}, armed{true},
          badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
     uint64_t model{};
+    uint64_t carriedModel{};
     int boneIndex{17};
     bool frozen{}, strapBusy{}, clothesMissing{}, clothesStreaming{}, badPoint{};
     float heading{};
@@ -32,7 +34,10 @@ struct World {
     uintptr_t strapRecord{};
     uint32_t requestedBone{}, attachedBone{};
     Vector3 offset{}, rotation{};
-    Mount socketPose{};
+    Mount socketPose{{0,-.13f,.465f},{10,0,180}};
+    Mount handPose{socketPose};
+    int handIndex{163};
+    bool badFrame{};
     int streams{}, releases{}, plays{}, stops{};
     uint32_t dict{}, clip{}, propDict{}, propClip{}, gameMs{};
     bool delayClips{}, refuseClip{}, refuseProp{}, aiming{}, failAttachment{};
@@ -80,7 +85,7 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     switch (id) {
     case 0x0430B50DC8065BD9: ret[0] = 1; break;
     case 0x6471F11FF69D8A77: ret[0] = me.a; ret[1] = me.b; break;
-    case 0xD1F0E9882BD42914: ret[0] = a[0] == me.a || (a[0] == prop.a && w.live); break;
+    case 0xD1F0E9882BD42914: ret[0] = a[0] == me.a || (a[0] == prop.a && w.live) || (a[0]==99 && w.carrying); break;
     case 0x18AFB44582A4E077: case 0x0E3B205C046D5EFD: case 0xA7E3A4AAB81B1688: break;
     case 0xE2DA35F466854298: ret[0] = w.inCar; break;
     case 0x833686498630267D: ret[0] = UINT32_MAX; break;
@@ -188,8 +193,9 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
             dict = clip = 0;
             ++w.stops;
         } else {
-            assert(n == 3 && !clip && !w.bags && !w.delayClips && w.frozen && !w.attached);
-            assert(w.model == 0x57147A01FDD70491ull && !w.attachedBone);
+            assert(n == 3 && !clip && !w.bags && !w.delayClips);
+            assert(w.frozen ? !w.attached && !w.attachedBone : w.attached && !bag);
+            assert(w.model == 0x57147A01FDD70491ull);
             const auto block = a[2];
             assert(!(block % 16) && !read<uint64_t>(block, 0));
             dict = read<uint32_t>(block, 8);
@@ -213,10 +219,22 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         assert(n == 2 && a[0] == me.a);
         std::memcpy(ret,&w.heading,sizeof(float));
         break;
-    case 0x4F1ED7B7E7660CD7:
-        assert(n == 4 && a[0] == me.a);
-        if (!w.badPoint) { ret[0] = a[2]; ret[1] = a[3]; }
+    case 0xBF1794B1E83F8039:
+    case 0x4F1ED7B7E7660CD7: {
+        const bool joint = id == 0xBF1794B1E83F8039;
+        assert(n == (joint ? 5u : 4u));
+        if (w.badPoint) break;
+        if (!joint && a[0] == me.a) { ret[0] = a[2]; ret[1] = a[3]; break; }
+        assert(joint ? a[0] == me.a : a[0] == prop.a && w.live && !w.stale);
+        const bool hand = joint ? a[2] == 0x934D : w.attachedBone == 163;
+        const auto& pose = hand ? w.handPose : w.socketPose;
+        Vector3 axis{};
+        if ((!joint || hand) && !w.badFrame)
+            std::memcpy(&axis,a+(joint ? 3 : 2),sizeof axis);
+        const auto point = rig::add(pose.position,rig::rotation(pose.angles).world(axis));
+        std::memcpy(ret,&point,sizeof point);
         break;
+    }
     case 0x294E68AB82610485:
         assert(n == 3 && a[0] == prop.a && !w.stale && !w.attached);
         w.frozen = a[2] != 0;
@@ -256,9 +274,9 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         break;
     case 0x41A551CEC0BD72F7:
         w.requestedBone = static_cast<uint32_t>(a[2]);
-        ret[0] = static_cast<uint32_t>(w.boneIndex);
+        ret[0] = static_cast<uint32_t>(w.requestedBone == 0x934D ? w.handIndex : w.boneIndex);
         break;
-    case 0x6DEF2C9A2589560C: ret[0] = w.stale ? 77 : w.model; break;
+    case 0x6DEF2C9A2589560C: ret[0] = a[0]==99 ? w.carriedModel : w.stale ? 77 : w.model; break;
     case 0x37B27ED0E86B4B03: case 0xF6BAC47309907DF6:
         assert(a[0] == prop.a && a[1] == prop.b && !w.stale);
         break;

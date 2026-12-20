@@ -3,7 +3,7 @@
   "type": "addon",
   "name": "Daypack",
   "author": "Maxello1",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "category": "Player",
   "api": 3,
   "min_kerosene": "0.13.5",
@@ -11,8 +11,8 @@
     "larp"
   ],
   "summary": "Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slot backpack with a trunk-style menu. Experimental alpha for GTA VI story mode.",
-  "description": "Stand still on foot and press F10 or View + D-pad Up to open storage immediately. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The backpack hides while you carry a stash bag and waits for both bag slots to clear before coming back.\n\nIn Kerosene, open Addons > Daypack > Backpack fit to adjust placement. Select Rucksack, choose Reset fit and use Steady carry. Root uses a fixed height for each character and a +1 degree yaw adjustment. Try Outfit WS05 for experimental shoulder straps. Backpack A and B stay on the back. Choose Save fit to keep your changes. Hand placement and outfit clipping still need testing.\n\nExperimental alpha for game build 1.0.2.1. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies.",
-  "changelog": "Replaces Auto fit with a fixed Root mount. Each model keeps its own preview adjustments. Steady carry moves the bag without playing the extra object clip. Adds optional outfit straps for Jason and Lucia.",
+  "description": "Stand still on foot and press F10 or View + D-pad Up to open storage immediately. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The backpack hides while you carry a stash bag and waits for both bag slots to clear before coming back.\n\nIn Kerosene, open Addons > Daypack > Backpack fit and select Dealer's Choice fit. The rucksack follows the top of the spine and uses temporary outfit straps. Hand carry lets the left hand take the pack when the reach lines up. Select Save fit to keep your changes. The fit, hand contact and timing still need in-game testing.\n\nExperimental alpha for game build 1.0.2.1. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies.",
+  "changelog": "Adds a preset based on Jason's rucksack in Dealer's Choice, a matching strap option for Lucia and a hand attachment for the carry animation. Both stash slots remain free.",
   "tags": [
     "backpack",
     "inventory",
