@@ -219,8 +219,11 @@ void firearms() {
     std::cout << "OK  Trunk directions, original gun GUID, never equip, external retrieval\n";
 }
 
-// Exercise the previous generation of saved fits separately from the
-// new on-foot preset so existing users keep their exact adjustments.
+bool degreesNear(float actual, float expected) {
+    return std::abs(actual-expected) < .0001f;
+}
+
+// Exercise the older +1 yaw adjustment independently of the -1 preset.
 struct RootRun : Run {
     RootRun() : Run(Style{3,Animation::full,Straps::builtIn,0,{0,-12,0,0,0,1}}) {}
 };
@@ -233,7 +236,7 @@ void shoulderFit() {
         assert(world.attached && !world.attachedBone && !world.requestedBone);
         assert(std::strcmp(r.menu.fitStatus(), "On root") == 0);
         const auto back = world.offset;
-        assert(back.z == (actor == jason ? .465f : .425f) && back.y == -.12f && world.rotation.z == 181);
+        assert(back.z == (actor == jason ? .465f : .425f) && back.y == -.12f && degreesNear(world.rotation.z,177.94453f));
         const auto rotation = rig::rotation(world.rotation);
         assert(rotation.world({0,.10f,0}).y < 0);
         for (int side : {-1,1}) {
@@ -246,7 +249,7 @@ void shoulderFit() {
         assert(world.attaches == 1 && !world.plays && !world.positions);
         r.open();
         assert(world.detaches == 1 && world.frozen && world.clip == 0x7AA5B7F4 && !world.propClip);
-        assert(world.offset.z == back.z && world.rotation.z == 181);
+        assert(world.offset.z == back.z && degreesNear(world.rotation.z,177.94453f));
         auto sample = [&](int steps) {
             for (int i = 0; i < steps; ++i) {
                 const auto before = world.offset, angle = world.rotation;
@@ -286,14 +289,14 @@ void shoulderFit() {
         sample(164);
         r.frame(0,20);
         assert(world.attached && !world.frozen && world.spawned == 1 && !world.clip && !world.propClip);
-        assert(world.detaches == 1 && world.attaches == 2 && world.offset.z == back.z && world.rotation.z == 181);
+        assert(world.detaches == 1 && world.attaches == 2 && world.offset.z == back.z && degreesNear(world.rotation.z,177.94453f));
         for (int i : {1,2,3,1,3,2,3}) {
             auto f = r.menu.forModel(i);
             if (i != 3) { f.bone = 0x384D; f.axes[5] = i*22; }
             r.menu.preview(f,r.now);
             r.frame(0,350);
-            if (i == 3) assert(!world.attachedBone && world.rotation.z == 181 && world.offset.z == back.z);
-            else assert(world.attachedBone == 17 && world.rotation.z == i*22);
+            if (i == 3) assert(!world.attachedBone && degreesNear(world.rotation.z,177.94453f) && world.offset.z == back.z);
+            else assert(world.attachedBone == 17 && degreesNear(world.rotation.z,i*22.f));
         }
         assert(r.menu.forModel(2).axes[5] == 44 && r.menu.forModel(1).axes[5] == 22);
         world.badPoint = true;
@@ -315,7 +318,7 @@ void shoulderFit() {
         assert(world.rotation.x == 0 && world.rotation.y == -90);
         world.moving = true;
         r.frame();
-        assert(world.attached && !world.frozen && world.rotation.x == 360 && world.rotation.y == 270);
+        assert(world.attached && !world.frozen && degreesNear(world.rotation.x,360) && degreesNear(world.rotation.y,270));
     }
     std::cout << "OK  Both root fits, model swaps, continuous sweep, grip turns, invalid position and return\n";
 }
@@ -582,7 +585,7 @@ void missionFit() {
             assert(world.attached && world.requestedBone == 0x384E && world.attachedBone == 17);
             assert(world.model == 0x57147A01FDD70491ull);
             assert(world.offset.x == .155f && world.offset.y == -.13f && world.offset.z == 0);
-            assert(world.rotation.x == 0 && world.rotation.y == -90 && world.rotation.z == -176);
+            assert(world.rotation.x == 0 && degreesNear(world.rotation.y,-90) && degreesNear(world.rotation.z,-176));
             assert(!world.positions && !world.propClip && !world.frozen);
         };
         worn();
@@ -650,7 +653,7 @@ void missionFit() {
         r.frame(0,310);
         r.frame(0,1300);
         assert(world.shows("DAYPACK") && !world.clip && world.attached);
-        if (i == 3) assert(!world.attachedBone && world.rotation.z == 179); // cannot check the spine
+        if (i == 3) assert(!world.attachedBone && degreesNear(world.rotation.z,175.94453f)); // cannot check the spine
         else assert(world.attachedBone == 17);
         assert(!world.frozen && !world.positions && !world.propClip && world.streams == world.releases);
         assert(world.strapID == 0x905B7B49 && world.fitted == 1);
@@ -683,7 +686,7 @@ void missionFit() {
     world.boneIndex = -1;
     {
         Run r;
-        assert(!world.attachedBone && world.rotation.z == 179 && world.offset.y == -.12f);
+        assert(!world.attachedBone && degreesNear(world.rotation.z,175.94453f) && world.offset.y == -.12f);
         assert(!std::strcmp(r.menu.fitStatus(),"Root fallback"));
         assert(world.offset.z == .465f);
     }
@@ -702,6 +705,49 @@ void missionFit() {
     { Run r; r.open(); r.frame(0,310); }
     assert(!world.fitted && !world.unfitted && world.strapRecord == 39);
     std::cout << "OK  Mission fit, straps, grip alignment, release, missed reach and stash interruptions\n";
+}
+
+void attachmentUnits() {
+    // Both 0.1.8 attempts measured these same axis dot products at a
+    // zero pivot gap. The engine read all three encodings as ZXY radians.
+    struct Probe { Vector3 sent; float forward, up; };
+    const Probe probes[] = {
+        {{0,-90,-176},-.990f,-.885f},
+        {{-4,90,180},-.427f,-.327f},
+        {{-90,86,-90},-.228f,.175f}
+    };
+    const auto target = rig::rotation({0,-90,-176});
+    for (const auto& p : probes) {
+        const auto forward = nativeTurn(p.sent,MountOrder::zxy,{0,1,0});
+        const auto up = nativeTurn(p.sent,MountOrder::zxy,{0,0,1});
+        assert(std::abs(rig::dot(forward,target.forward)-p.forward) < .00055f);
+        assert(std::abs(rig::dot(up,target.up)-p.up) < .00055f);
+    }
+    reset();
+    Run r;
+    assert(world.shown && world.attachedTag == Style::topSpine && world.attaches == 1);
+    assert(std::abs(world.attachRadians.y+1.57079633f)<.00001f);
+    assert(std::abs(world.attachRadians.z+3.07177948f)<.00001f);
+    // A turn and a bend should move the pack with the socket without
+    // a new attachment or a world-space correction.
+    world.socketPose = {{.13f,-.09f,.42f},{-23,9,115}};
+    r.frame();
+    const auto up = rig::sub(propPoint(world,{0,0,1}),world.socketPose.position);
+    assert(rig::dot(up,rig::rotation(world.socketPose.angles).up) > .99999f);
+    assert(world.attaches == 1 && world.positions == 0);
+    auto style = r.menu.fit();
+    style.bone = 0;
+    style.axes = Style::onRoot;
+    r.menu.preview(style,r.now);
+    r.frame();
+    const auto yaw = world.attachRadians.z;
+    assert(!world.attachedBone && std::abs(std::cos(yaw)-std::cos(179.f)) < .00001f);
+    assert(std::abs(std::sin(yaw)-std::sin(179.f)) < .00001f);
+    ++style.axes[5];
+    r.menu.preview(style,r.now);
+    r.frame();
+    assert(std::abs(world.attachRadians.z-yaw-.017453293f) < .00001f);
+    std::cout << "OK  Recorded axis errors, radian attachment, moving spine, previous Root pose and one-degree yaw\n";
 }
 
 void attachmentReadback() {
@@ -749,7 +795,7 @@ void attachmentReadback() {
         Run r;
         assert(!world.shown);
         for (int i=0;i<3;++i) r.frame(0,30);
-        assert(world.shown && !world.attachedBone && world.rotation.z == 179);
+        assert(world.shown && !world.attachedBone && degreesNear(world.rotation.z,175.94453f));
     }
     reset();
     world.inverted = true;
@@ -759,7 +805,7 @@ void attachmentReadback() {
         assert(world.shows("DAYPACK") && !world.shown && !world.plays);
         r.frame();
         r.frame();
-        assert(world.shown && !world.attachedBone && world.rotation.z == 179 && world.attaches == 4);
+        assert(world.shown && !world.attachedBone && degreesNear(world.rotation.z,175.94453f) && world.attaches == 4);
         assert(world.spawned == 1 && world.clip == 0x7AA5B7F4 && !world.frozen);
     }
     reset();
@@ -1014,7 +1060,7 @@ void loader() {
     KeroseneAddonInfoV1 data{};
     data.size = sizeof data;
     assert(info(&data) == KEROSENE_OK && data.abi_minor == 3 && !std::strcmp(data.id, "gtavi-daypack"));
-    assert(!std::strcmp(data.version, "0.1.8"));
+    assert(!std::strcmp(data.version, "0.1.9"));
     KeroseneApiV1 api{};
     api.size = sizeof api;
     api.abi_major = 1;
@@ -1055,7 +1101,7 @@ void loader() {
     assert(world.attachedBone == 17 && preview() == "On bone *");
     assert(std::abs(world.offset.x - .04f) < .001f && std::abs(world.offset.y + .13f) < .001f &&
            std::abs(world.offset.z - .08f) < .001f);
-    assert(world.rotation.x == -35 && world.rotation.y == 107 && world.rotation.z == 90);
+    assert(degreesNear(world.rotation.x,-35) && degreesNear(world.rotation.y,107) && degreesNear(world.rotation.z,90));
     world.boneIndex = -1;
     change("Attachment", 2);
     step();
@@ -1072,7 +1118,7 @@ void loader() {
     step();
     assert(world.spawned == count + 1 && world.model == 0x57147A01FDD70491ull && world.attached);
     assert(GetPrivateProfileIntW(L"Daypack", L"Model", 0, ini.c_str()) == 2); // preview only
-    assert(rows.at("Right").value == 0 && rows.at("Yaw").value == 0 && world.rotation.z == -176);
+    assert(rows.at("Right").value == 0 && rows.at("Yaw").value == 0 && degreesNear(world.rotation.z,-176));
     assert(rows.at("Attachment").value == 3 && rows.at("Straps").value == 3);
     assert(world.requestedBone == 0x384E && world.attachedBone == 17);
     const unsigned beforeStraps = h->gameBaseReads;
@@ -1104,7 +1150,7 @@ void loader() {
     assert(rows.at("Yaw").value == 0 && world.attachedBone == 17 && preview() == "On bone *");
     actions.at("Dealer's Choice fit")(nullptr);
     step();
-    assert(rows.at("Straps").value == 3 && world.requestedBone == 0x384E && world.rotation.y == -90);
+    assert(rows.at("Straps").value == 3 && world.requestedBone == 0x384E && degreesNear(world.rotation.y,-90));
     assert(SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_READONLY));
     actions.at("Save fit")(nullptr);
     assert(notice.find("Cannot save") != std::string::npos);
@@ -1206,6 +1252,7 @@ int main() {
     changeOutfit();
     animations();
     missionFit();
+    attachmentUnits();
     attachmentReadback();
     bagSafety();
     transitions();

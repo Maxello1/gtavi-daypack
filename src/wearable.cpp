@@ -272,7 +272,7 @@ bool Wearable::checkPlacement(const Player& player, const Style& style, bool fir
         }
         char line[156]{};
         const char* name = order == MountOrder::zxy ? "ZXY" : order == MountOrder::yxz ? "YXZ" : "XYZ";
-        std::snprintf(line,sizeof line,"[Daypack] Spine fit %s gap=%.1f cm forward=%.3f up=%.3f outward=%.3f upright=%.3f %s",
+        std::snprintf(line,sizeof line,"[Daypack] Spine fit %s rad gap=%.1f cm forward=%.3f up=%.3f outward=%.3f upright=%.3f %s",
                       name,result.gap*100.f,result.forward,result.up,result.outward,result.upright,
                       result.good() ? "verified" : "rejected");
         logLine(line);
@@ -294,7 +294,10 @@ bool Wearable::checkPlacement(const Player& player, const Style& style, bool fir
 
 bool Wearable::attachTo(const Player& player, const Style& style) {
     const auto place = [&](int index, const Mount& fit) {
-        vh::invoke<void>(attach, object, target, index, fit.position, fit.angles, FALSE, FALSE, FALSE, FALSE, 2);
+        // ATTACH_ENTITY_TO_ENTITY consumes radians. Keep editor trims,
+        // mission measurements and detached playback in degrees.
+        const auto radians = rig::scale(fit.angles,rig::radians);
+        vh::invoke<void>(attach, object, target, index, fit.position, radians, FALSE, FALSE, FALSE, FALSE, 2);
         return attached(player);
     };
     const bool measured = style.rucksack() && style.bone == Style::topSpine;

@@ -37,7 +37,7 @@ struct World {
     MountOrder nativeOrder{};
     bool inverted{}, delayed{}, shown{};
     int placementReads{};
-    Vector3 offset{}, rotation{};
+    Vector3 offset{}, rotation{}, attachRadians{};
     Mount socketPose{{0,-.13f,.465f},{10,0,180}};
     Mount handPose{socketPose};
     int handIndex{163};
@@ -63,14 +63,29 @@ inline Vector3 spinePoint(const World& w, Vector3 v) {
     return add(w.socketPose.position,rotation(w.socketPose.angles).world(local));
 }
 
+// Interpret the raw attachment arguments directly. Do not share the
+// add-on's degree conversion with the simulated engine.
+inline Vector3 nativeTurn(Vector3 a, MountOrder order, Vector3 v) {
+    const auto x = [a](Vector3 p) -> Vector3 {
+        const auto c=std::cos(a.x), s=std::sin(a.x);
+        return {p.x, c*p.y-s*p.z, s*p.y+c*p.z};
+    };
+    const auto y = [a](Vector3 p) -> Vector3 {
+        const auto c=std::cos(a.y), s=std::sin(a.y);
+        return {c*p.x+s*p.z, p.y, c*p.z-s*p.x};
+    };
+    const auto z = [a](Vector3 p) -> Vector3 {
+        const auto c=std::cos(a.z), s=std::sin(a.z);
+        return {c*p.x-s*p.y, s*p.x+c*p.y, p.z};
+    };
+    if (order == MountOrder::yxz) return y(x(z(v)));
+    if (order == MountOrder::xyz) return x(y(z(v)));
+    return z(x(y(v)));
+}
+
 inline Vector3 propPoint(const World& w, Vector3 v) {
-    const auto x = dp::rig::rotation({w.rotation.x,0,0});
-    const auto y = dp::rig::rotation({0,w.rotation.y,0});
-    const auto z = dp::rig::rotation({0,0,w.rotation.z});
     if (w.inverted) v = {-v.x,v.y,-v.z};
-    if (w.nativeOrder == MountOrder::yxz) v = y.world(x.world(z.world(v)));
-    else if (w.nativeOrder == MountOrder::xyz) v = x.world(y.world(z.world(v)));
-    else v = z.world(x.world(y.world(v)));
+    v = nativeTurn(w.attachRadians,w.nativeOrder,v);
     return spinePoint(w,dp::rig::add(w.offset,v));
 }
 
@@ -318,7 +333,8 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         w.attachedBone = static_cast<uint32_t>(a[4]);
         w.attachedTag = w.attachedBone ? w.requestedBone : 0;
         std::memcpy(&w.offset, &a[5], sizeof(Vector3));
-        std::memcpy(&w.rotation, &a[7], sizeof(Vector3));
+        std::memcpy(&w.attachRadians, &a[7], sizeof(Vector3));
+        w.rotation = rig::scale(w.attachRadians,57.295779513f);
         ++w.attaches;
         w.attached = !w.failAttachment;
         w.failAttachment = false;

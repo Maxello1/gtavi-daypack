@@ -1,4 +1,4 @@
-# Daypack 0.1.8 · Dealer’s Choice fit
+# Daypack 0.1.9 · Dealer’s Choice fit
 
 Choose **Kerosene → Addons → Daypack → Backpack fit → Dealer’s Choice fit**. Stand still with both stash bags put away. Press **F10**, watch the left shoulder for five seconds, close the menu and wait for the return. You can try both tabs without moving any inventory. Use **Revert** to discard changes or **Save fit** to keep them.
 
@@ -18,7 +18,11 @@ The bone placement is an estimate. In a 238-sample on-foot recording, the top sp
 
 ## Checking the attachment
 
-The first test of 0.1.7 showed Jason wearing red shoulder straps with the bag inverted beside his head. Checking whether an attachment exists missed this error. Version 0.1.8 measures the pivot and two directions on the attached object in the same frame as the bone. It compares them with the desired pose, checks the untrimmed pack against the character’s up and forward axes, and keeps the prop hidden during retries. An alternate angle convention must produce the same measured pose. The check stops after three conventions and uses Root on failure. No continuous adjustment runs while walking.
+In 0.1.8 the bag sat upright on Jason and reached his left hand twice. Both spine attempts had fallen back to **Root**. The pivot was correctly positioned, but the first pair of direction readings was −0.990 forward and −0.885 up. Interpreting the three sets of attachment angles as ZXY radians reproduces all six recorded readings.
+
+Version 0.1.9 converts degrees to radians at the attachment call. The fit editor and saved settings still use degrees. The default Root fallback keeps the orientation seen in the 0.1.8 test. Its previous argument of 179 radians is equivalent to approximately 175.94°.
+
+Daypack measures the pivot and two directions on the attached object in the same frame as the bone. It compares them with the desired pose, checks the untrimmed pack against the character’s up and forward axes, and keeps the prop hidden during retries. The check stops after three conventions and uses Root on failure. No continuous adjustment runs while walking.
 
 The clothing catalog links wardrobe kit `657CEB41` to this model, both strap items and red material preset `C8331A18`. The mission reported object tint index zero. Daypack uses the separate shoulder strap item. It does not equip the wardrobe bag, occupy a carry slot or apply the material preset to the loose prop. The bag can still be dark.
 
@@ -47,7 +51,7 @@ Cal’s apartment scene lists a different gaming backpack (`prop_am_cs_gamingbac
 ## What to verify
 
 - Record a side and rear view while standing, walking, turning and opening storage. Check whether straps sit over both shoulders and whether the bag turns over. Try the same outfit with **On bag**.
-- Look for `[Daypack] Spine fit` in `mods/ViceHook.log`. The gap is in centimetres. The forward and up values should both be close to 1. A negative value indicates an axis pointing the wrong way.
+- Look for `[Daypack] Spine fit ZXY rad` ending in `verified` in `mods/ViceHook.log`. The gap is in centimetres. The forward and up values should both be close to 1. A negative value indicates an axis pointing the wrong way.
 - Look for `[Daypack] Rucksack attached to PH_L_Hand` in `mods/ViceHook.log`. A missed reach reports the closest distance if available. Attach these lines when reporting a problem.
 - Close early, reopen during return, switch characters and pick up a real bag. The pack should disappear for the real pickup. The menu releases input immediately on close.
 - The offline suite checks attachment requests, grip alignment, interrupted motion, inventory transfers and stash safety. A simulated hand cannot confirm how the gameplay clips look, whether the straps load or what color the bag will be.

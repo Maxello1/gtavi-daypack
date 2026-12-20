@@ -56,8 +56,12 @@ inline Mount root(const Player& player, const Style& style) {
         a[5] += Style::onRoot[5] - Style::shoulder[5];
     }
     const float z = style.rucksack() ? (player.owner.actor == lucia ? .425f : .465f) : .36f;
+    // The verified 0.1.8 Root preset sent 179 radians, equivalent to
+    // 175.94453 degrees. Preserve that pose and allow one-degree trims.
+    constexpr float wornYaw = 175.94453f;
+    const float yaw = style.rucksack() ? wornYaw + (a[5] - Style::onRoot[5]) : float(a[5]);
     return {{a[0]/100.f, a[1]/100.f, z + a[2]/100.f},
-            {float(a[3]), float(a[4]), (style.rucksack() ? 180.f : 0.f) + a[5]}};
+            {float(a[3]), float(a[4]), yaw}};
 }
 
 // Explicit spine presets use a constant basis. Never store a pose sampled
