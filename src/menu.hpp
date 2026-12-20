@@ -2,6 +2,7 @@
 
 #include "store.hpp"
 #include "motion.hpp"
+#include "straps.hpp"
 #include <string>
 
 namespace dp {
@@ -12,8 +13,10 @@ class Menu {
     Config config{};
     Store store{};
     Wearable bag{};
+    wardrobe::Layer straps{};
     Motion motion{};
     Style savedStyle{};
+    std::array<Style, 3> fittings{};
     bool configured{}, fitDirty{}, fitFailed{};
     uint64_t swapAt{};
     bool ready{}, storageReady{}, visible{}, opened{}, waiting{}, previousPad{}, settled{}, opening{};
@@ -40,6 +43,7 @@ public:
     void showBag(bool show);
     void frame(uint64_t now, unsigned keys, bool otherMenu = false);
     void preview(const Style& style, uint64_t now);
+    Style forModel(int model) const;
     bool saveFit();
     const Style& fit() const { return config.style; }
     const Style& savedFit() const { return savedStyle; }

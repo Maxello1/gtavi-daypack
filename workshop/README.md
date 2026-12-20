@@ -11,7 +11,7 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 | Field | Suggested listing |
 | --- | --- |
 | Type and category | Addon · Player |
-| Source build | 0.1.5 · Experimental alpha |
+| Source build | 0.1.6 · Experimental alpha |
 | Add-on ID | `gtavi-daypack` |
 | Works with | larp family · tested on VODKA 0.8.1 |
 | Integration | Kerosene API 1.3 · also runs standalone under ViceHook |
@@ -21,7 +21,7 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 
 Stand still on foot and press **F10** or **View + D-pad Up**. Switch between **Pack** and **Take Out** to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The weapon wheel stays unchanged. Daypack is designed to hide while a stash bag is carried and reappear after both bag slots clear.
 
-**New in the 0.1.5 test build.** Select **Rucksack** and choose **Reset fit**. Auto fit measures Jason’s or Lucia’s shoulders and faces the straps inward. Paired clips bring the bag under the left arm and back again. You can use the inventory immediately. Use **Addons → Daypack → Backpack fit** to adjust the model, placement and animation mode. Choose **Save fit** to keep your changes. The published 0.1.1 ZIP predates these controls and animations.
+**New in the 0.1.6 test build.** In **Addons → Daypack → Backpack fit**, select **Rucksack** and **Reset fit** to try Root at +1° yaw. Use **Steady carry** to move the bag under the left arm while the inventory opens. Each model keeps its own preview settings. Try **Outfit WS05** for experimental shoulder straps. Choose **Save fit** to keep the current setup. The published 0.1.1 ZIP predates these controls and animations.
 
 The backpack can float or clip with some outfits. Use a spare save and back up your story save and `mods/Daypack/` together. Restoring only the save can lose or duplicate supplies.
 

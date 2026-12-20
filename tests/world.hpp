@@ -25,10 +25,14 @@ struct World {
          badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
     uint64_t model{};
     int boneIndex{17};
-    bool missingShoulder{}, flatSocket{}, leaning{};
-    int boneReads{};
+    bool frozen{}, strapBusy{}, clothesMissing{}, clothesStreaming{}, badPoint{};
+    float heading{};
+    int positions{}, detaches{}, fitted{}, unfitted{}, streamsForStraps{};
+    uint32_t strapID{};
+    uintptr_t strapRecord{};
     uint32_t requestedBone{}, attachedBone{};
     Vector3 offset{}, rotation{};
+    Mount socketPose{};
     int streams{}, releases{}, plays{}, stops{};
     uint32_t dict{}, clip{}, propDict{}, propClip{}, gameMs{};
     bool delayClips{}, refuseClip{}, refuseProp{}, aiming{}, failAttachment{};
@@ -184,7 +188,7 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
             dict = clip = 0;
             ++w.stops;
         } else {
-            assert(n == 3 && !clip && !w.bags && !w.delayClips && w.attached);
+            assert(n == 3 && !clip && !w.bags && !w.delayClips && w.frozen && !w.attached);
             assert(w.model == 0x57147A01FDD70491ull && !w.attachedBone);
             const auto block = a[2];
             assert(!(block % 16) && !read<uint64_t>(block, 0));
@@ -205,36 +209,51 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         }
         break;
     }
-    case 0xBF1794B1E83F8039: {
-        assert(n == 5 && a[0] == me.a && a[1] == me.b);
-        ++w.boneReads;
-        Vector3 input{}, pos{};
-        std::memcpy(&input, &a[3], sizeof input);
-        const bool isLucia = w.owner.actor == lucia;
-        const float h = isLucia ? .43f : .48f;
-        const float width = isLucia ? .16f : .19f;
-        switch (a[2]) {
-        case 0x93F1: if (!w.missingShoulder) pos = {-width, 0, h}; break;
-        case 0xB3F1: pos = {width, 0, h}; break;
-        case 0x384C: case 0x384D: case 0x384E:
-            // Local +X points down the spine, local +Z toward the right.
-            if (w.flatSocket) input = {};
-            pos = {input.z, input.y, h - (a[2] == 0x384C ? .21f : .09f) - input.x};
-            break;
-        default: assert(false);
-        }
-        if (w.leaning) {
-            // Pitch the whole rig about its hips. The local attachment
-            // should be identical to its upright fit.
-            const float y = pos.y * .96f + pos.z * .28f;
-            pos.z = pos.z * .96f - pos.y * .28f;
-            pos.y = y;
-        }
-        std::memcpy(ret,&pos,sizeof pos);
+    case 0x91D0AAF83DCF226A:
+        assert(n == 2 && a[0] == me.a);
+        std::memcpy(ret,&w.heading,sizeof(float));
         break;
-    }
-    case 0xD3651963B68394E5: assert(n == 4); ret[0] = a[2]; ret[1] = a[3]; break;
-    case 0x6C660BB25792A0F9: break;
+    case 0x4F1ED7B7E7660CD7:
+        assert(n == 4 && a[0] == me.a);
+        if (!w.badPoint) { ret[0] = a[2]; ret[1] = a[3]; }
+        break;
+    case 0x294E68AB82610485:
+        assert(n == 3 && a[0] == prop.a && !w.stale && !w.attached);
+        w.frozen = a[2] != 0;
+        break;
+    case 0x53E25C7ADC65CCAE:
+        assert(n == 8 && w.frozen && !w.attached && !w.stale && a[0] == prop.a);
+        std::memcpy(&w.offset, &a[2], sizeof(Vector3));
+        ++w.positions;
+        break;
+    case 0x0121BBE16337CEB2:
+        assert(n == 6 && a[4] == 2 && w.frozen && !w.attached && !w.stale && a[0] == prop.a);
+        std::memcpy(&w.rotation, &a[2], sizeof(Vector3));
+        break;
+    case 0x33E80177B03DA5B6:
+        assert(n == 5 && a[0] == me.a && !w.bags && !w.strapID && !w.strapBusy);
+        assert(a[2] >> 32 == 0x44E21C90 && a[3] == 0xff0f0000u && a[4]);
+        w.strapID = static_cast<uint32_t>(a[2]);
+        w.strapRecord = ++w.fitted;
+        ret[0] = 1;
+        break;
+    case 0xD91AA37E72B91618:
+        assert(n == 3 && a[0] == me.a && w.strapID == a[2] && !w.strapBusy);
+        w.strapID = 0;
+        w.strapRecord = 0;
+        ++w.unfitted;
+        break;
+    case 0x6C660BB25792A0F9:
+        if (a[0] == prop.a) std::memcpy(ret,&w.socketPose.position,sizeof(Vector3));
+        break;
+    case 0xD3651963B68394E5:
+        assert(n == 4 && a[0] == me.a);
+        ret[0] = a[2]; ret[1] = a[3];
+        break;
+    case 0x3CD34B701F635079:
+        assert(n == 3 && a[0] == prop.a && a[2] == 2);
+        std::memcpy(ret,&w.socketPose.angles,sizeof(Vector3));
+        break;
     case 0x41A551CEC0BD72F7:
         w.requestedBone = static_cast<uint32_t>(a[2]);
         ret[0] = static_cast<uint32_t>(w.boneIndex);
@@ -245,7 +264,7 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         break;
     case 0x54F86920946442C7:
         assert(!w.bags && a[0] == prop.a && a[1] == prop.b && a[2] == me.a && a[3] == me.b);
-        assert(n == 14 && !a[11]);
+        assert(n == 14 && !a[11] && !w.frozen);
         w.attachedBone = static_cast<uint32_t>(a[4]);
         std::memcpy(&w.offset, &a[5], sizeof(Vector3));
         std::memcpy(&w.rotation, &a[7], sizeof(Vector3));
@@ -254,9 +273,10 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         w.failAttachment = false;
         break;
     case 0x6B68FAC1EAB5C3AD: ret[0] = w.attached; break;
-    case 0x4071352C9B321629: assert(a[0] == prop.a && !w.stale); w.attached = false; break;
+    case 0x4071352C9B321629: assert(a[0] == prop.a && !w.stale); w.attached = false; w.attachedBone = 0; ++w.detaches; break;
     case 0x42E65B68B32C7387:
         assert(n == 1 && read<Object>(a[0], 0) == prop && w.live && !w.stale);
+        assert(!w.frozen);
         w.live = false;
         ++w.removed;
         break;

@@ -1,21 +1,36 @@
-# Rucksack playback in Daypack 0.1.5
+# Rucksack playback in Daypack 0.1.6
 
-Use **Kerosene → Addons → Daypack → Backpack fit**. Select **Rucksack** and **Character + bag**, then choose **Reset fit** and **Save fit**. On foot with both stash bags put away, stand still, open Daypack with **F10**, wait five seconds and close it. The entire test works without moving an item.
+Choose **Kerosene → Addons → Daypack → Backpack fit → Rucksack**. Select **Steady carry**, **Reset fit** and **Straps → On bag**. Stand still on foot, press **F10**, wait five seconds, close and wait for the return. Repeat with **Outfit WS05**. No item transfer is needed.
 
-## Shoulder fit
+## Back placement
 
-The player rucksack is `prop_am_con_bag_player_rucksack_01a`. Its resting strap loops face local −Y. The old mount faced them away from the torso. Daypack now turns the player rucksack 180° and leaves the two casual models alone. The free-roam prop uses its normal finish. This build does not select the red mission colour.
+The player rucksack is `prop_am_con_bag_player_rucksack_01a`. Its resting strap loops face local −Y. Root turns this model 180° and adds the editor’s +1° yaw correction. The pivot sits 12 cm behind the player and 46.5 cm above Jason’s root or 42.5 cm above Lucia’s. Walking, turning and switching models cannot recalibrate these values. The previous automatic mount could change between a spine bone and Root as the pose changed.
 
-**Auto fit** measures both upper arms and the spine, then converts the fitted position and rotation into the attachment bone’s local coordinates. The pack follows the torso while walking. Both characters use the same editor adjustments, with a shallower base fit for Lucia. This is a fixed strap shape. The straps do not stretch around jackets.
+Each model retains its own preview adjustments until unload. **Save fit** persists only the selected model and its settings. The old automatic rucksack mount migrates to Root. Previous custom adjustments can still affect placement. Use **Reset fit** followed by **Save fit** to start over.
+
+## Clothing options
+
+The following names come from `packs.rpf` on build 1.0.2.1. The game expects a clothing item key for each piece. A drawable name alone is insufficient to equip it on a player.
+
+| Character | Drawable | Daypack support |
+| --- | --- | --- |
+| Jason | `bagstrapbackpack_mb1_000_regular_ws05_full` | Outfit WS05 tries kit `016E474B` |
+| Lucia | `bagstrapbackpack_fb1_000_regular_ws05_full` | Outfit WS05 tries kit `67CEEB4C` |
+| Jason | `backpackhiking_mr1_000_regular_ws01_full` | No matching player kit verified |
+| Lucia | `backpacksling_fr1_000_small_ws01_full` | No matching player kit verified |
+
+**Outfit regular** tries the multi-state strap kits `EAAB6B3D` and `C8E21801` respectively. The [Kerosene clothing loader](https://github.com/ACDevkit/Kerosene/blob/v0.14.0-alpha/src/metaped.cpp) is the reference for loading one accessory. The prop keeps its existing loops, so overlapping straps are possible. Both clothing options need in-game testing. The full hiking and sling drawables are absent from Daypack’s model list.
 
 | Preview | Meaning |
 | --- | --- |
-| Shoulders | Shoulder measurements and a working spine mount |
-| Shoulders (root) | Measurements available, fixed mount because the spine socket could not be used |
-| Root fallback | Missing or invalid measurements, estimated height for the current character |
-| On root | Fixed mount selected manually |
+| On root / On bone | The prop is attached at the selected mount. |
+| Root fallback | The selected bone could not be used. |
+| Loading straps | Waiting for the game to load or confirm the accessory. |
+| Outfit straps | The requested item is present on the character. Check the fit visually. |
+| Straps occupied | A bag or straps already occupy the outfit. Daypack leaves them alone. |
+| Bag straps only | The accessory could not be loaded or verified. The prop still works. |
 
-Start at **Right 0, Forward −12, Up 0** with **Pitch, Roll and Yaw at zero**. A previously saved, unadjusted 0.1.4 rucksack preset updates on load. Use **Reset fit** to remove custom offsets or a manual flip. Select **Save fit** to keep the reset.
+The default **On bag** leaves outfits alone. The extra layer is temporary while the pack is on the back. Daypack checks the character and the specific clothing record before taking its own piece off. If a wardrobe change replaces it, Daypack leaves the replacement in place.
 
 ## Playback sequence
 
@@ -27,9 +42,9 @@ These are clip names and durations listed by [SixNG](https://github.com/holdmyso
 | Hold under the left arm | `underarm@lh` | `grip` | `grip_rucksack` | 5.00 s per loop |
 | Put it back with both hands | `underarm@lh` | `trans_to_back_2h` | `trans_to_back_2h_rucksack` | 3.30 s |
 
-Daypack requests both dictionaries without delaying input. The previous build placed the prop at the character origin while the clips played. The engine can report successful playback while an attached bag stays at belt level. The new mount starts at shoulder height and moves the top of the pack around the left side in time with the paired clips. A fixed underarm mount avoids repeated detachments while browsing. The return lifts it back onto the torso. Daypack restores the selected bone and fit on completion or interruption.
+**Steady carry** uses only the character column. Daypack detaches the prop once and controls its position and rotation until the return. The path follows player turns even while browsing. Identical world poses issue no new position or rotation writes. The pack reattaches to the selected mount after the return. A stash pickup removes the cosmetic.
 
-**Bag only** isolates the prop track. **Off** disables both tracks. Neither tab changes nor transfers play a separate reach. The hold is a carry pose. No unzip or rummaging animation is implied.
+**Bag only** follows that path without loading any clips. **Native pair (test)** also uses the rucksack column. The object track can twist the bag. **Off** disables motion. The hold is a carry pose. No unzip or rummaging animation plays.
 
 ## Story references
 
@@ -42,6 +57,6 @@ Daypack starts no mission or story scene. It uses [ViceHook's scripted animation
 ## Test notes
 
 - Look from behind and from the side. Check the straps, the left arm, where the bag sits while browsing and whether the saved fit returns.
-- Check `mods/ViceHook.log` for `[Daypack] Rucksack opening confirmed on character and bag`. This indicates that both tracks reported playback. A missing clip or a load timeout should leave storage usable. If alignment is wrong, include the model, attachment, offsets, character, outfit and a side view.
-- Try closing early, reopening during the return, starting to walk, and picking up a stash bag. The menu releases input immediately on close. If stationary, the paired transition can finish. Picking up another bag must leave both real slots available.
-- Offline checks sample opening and return every 20 ms on two simulated rigs. They check strap orientation, shoulder height, movement continuity, a simplified torso boundary, fallback mounts and item transfers during playback. These checks cannot verify how an outfit, strap or hand looks in-game.
+- Check `mods/ViceHook.log` for `[Daypack] Character and steady carry playing`. This confirms that the character clip reported playback. A missing clip or a load timeout should leave storage usable. If alignment is wrong, include the model, attachment, offsets, character, outfit and a side view.
+- Try closing early, reopening during the return, starting to walk, and picking up a stash bag. The menu releases input immediately on close. If stationary, the transition can finish. Picking up another bag must leave both real slots available.
+- Offline checks sample opening and return every 20 ms on two simulated rigs. They check strap orientation, the two root heights, model swaps, yaw wraparound, movement continuity, a simplified torso boundary, fallback mounts and item transfers during playback. These checks cannot verify how an outfit, strap or hand looks in-game.

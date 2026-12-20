@@ -26,23 +26,23 @@ const char* inspect(Player& player);
 bool standing(const Player& player);
 bool inventory(const Player& player, Inventory& out);
 
-enum class Animation { off, bag, full };
+enum class Animation { off, bag, full, paired };
+enum class Straps { builtIn, ws05, outfit };
 
 struct Style {
     int model{3}; // The player rucksack has a matching set of carry clips.
     Animation animation{Animation::full};
-    static constexpr int automatic = 24818; // Legacy preset, retained for A and B.
-    int bone{automatic};
+    Straps straps{Straps::builtIn};
+    int bone{}; // Stable root. Never calibrate from a moving character.
     using Axes = std::array<int, 6>;
     static constexpr Axes casual{0, -18, 2, 0, 0, 0};
-    static constexpr Axes shoulder{0, -12, 0, 0, 0, 0};
+    static constexpr Axes shoulder{0, -12, 0, 0, 0, 1};
     Axes axes{shoulder}; // Right, forward, up (cm), pitch, roll, yaw (degrees)
     static constexpr int limit(size_t i) { return i < 3 ? 100 : 360; }
     bool rucksack() const { return model == 3; }
     void choose(int choice) {
-        const bool standard = axes == (rucksack() ? shoulder : casual);
         model = choice;
-        if (standard) axes = rucksack() ? shoulder : casual;
+        axes = rucksack() ? shoulder : casual;
     }
     uint64_t modelKey() const {
         switch (model) {
@@ -52,7 +52,8 @@ struct Style {
         }
     }
     bool operator==(const Style& other) const {
-        return model == other.model && animation == other.animation && bone == other.bone && axes == other.axes;
+        return model == other.model && animation == other.animation && straps == other.straps &&
+               bone == other.bone && axes == other.axes;
     }
 };
 
@@ -65,11 +66,14 @@ class Wearable {
     uint64_t model{};
     Ped target{};
     int activeBone{};
-    bool measured{};
+    bool moving{};
+    float heading{};
+    Mount lastWorld{};
     bool ownsObject() const;
     bool attachTo(const Player& player, const Style& style);
 public:
     bool attached(const Player& player) const;
+    bool animating(const Player& player) const;
     bool matches(const Style& style) const { return model == style.modelKey(); }
     const char* status() const;
     Object verifiedObject() const { return ownsObject() ? object : Object{}; }

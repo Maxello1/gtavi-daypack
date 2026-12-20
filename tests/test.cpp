@@ -10,7 +10,20 @@ using namespace dp;
 using namespace sim;
 namespace fs = std::filesystem;
 
-// Only the game-private pocket credit is substituted in the menu simulations.
+bool dp::wardrobe::read(Ped target, Slot& out) {
+    assert(target == me);
+    out = {world.strapID,world.strapRecord,world.strapBusy};
+    return !world.clothesMissing;
+}
+dp::wardrobe::Load dp::wardrobe::stream(Ped target, uint32_t item, Piece& key, bool request) {
+    assert(target == me && item);
+    if (request) {
+        ++world.streamsForStraps;
+        key = {item,0x44E21C90,0xff0f0000u,0};
+    }
+    return world.clothesStreaming ? Load::streaming : Load::ready;
+}
+
 // The ASI loader test also exercises the actual unsupported-game guard.
 dp::SubmitResult dp::returnSupply(const Player& p, uint32_t id, bool dry) {
     assert(p.owner == world.owner && static_cast<uint32_t>(p.inventory) == world.inventory && id == boost);
@@ -121,7 +134,7 @@ bool storyIds() {
             run.frame(dp::toggle);
             if (id == UINT32_MAX) {
                 assert(!world.spawned && !world.scans && !fakeHost()->blocked && !world.shows("DAYPACK"));
-            } else if (!world.attached || !world.shows("DAYPACK")) {
+            } else if ((!world.attached && !world.frozen) || !world.shows("DAYPACK")) {
                 std::cerr << "FAIL  " << (actor == jason ? "Jason" : "Lucia") << " inventory 0x"
                           << std::hex << id << "  backpack attached=" << world.attached << "\n" << world.screen;
                 return false;
@@ -136,7 +149,7 @@ bool storyIds() {
             world.bags = scenario == 3 ? 2 : 0;
             Run run;
             run.frame(dp::toggle);
-            if (scenario == 0) assert(world.attached && world.shows("DAYPACK"));
+            if (scenario == 0) assert((world.attached || world.frozen) && world.shows("DAYPACK"));
             else assert(!world.spawned && !world.shows("DAYPACK") && !fakeHost()->blocked);
         }
     }
@@ -205,34 +218,28 @@ void shoulderFit() {
         reset();
         world.owner.actor = actor;
         Run r;
-        assert(world.attachedBone == 17 && world.requestedBone == 0x384E);
-        assert(std::strcmp(r.menu.fitStatus(), "Shoulders") == 0);
-        const float h = actor == jason ? .48f : .43f;
+        assert(world.attached && !world.attachedBone && !world.requestedBone);
+        assert(std::strcmp(r.menu.fitStatus(), "On root") == 0);
+        const auto back = world.offset;
+        assert(back.z == (actor == jason ? .465f : .425f) && back.y == -.12f && world.rotation.z == 181);
         const auto rotation = rig::rotation(world.rotation);
-        // Transform from the sideways test spine back into player space.
-        auto body = [h](Vector3 local) -> Vector3 { return {local.z,local.y,h-.09f-local.x}; };
-        auto joint = [&](Vector3 bag) { return body(rig::add(world.offset,rotation.world(bag))); };
-        auto back = joint({});
-        assert(std::abs(back.z-(h-.01f)) < .001f && back.y < -.10f && back.y > -.12f);
-        assert(joint({0,.10f,0}).y < back.y); // outer pocket faces away
-        assert(joint({0,0,-.25f}).z < back.z-.24f);
+        assert(rotation.world({0,.10f,0}).y < 0);
         for (int side : {-1,1}) {
-            auto crest = joint({side*.11f,-.08f,.067f});
-            auto strap = joint({side*.13f,-.17f,-.05f});
-            assert(crest.z > h+.04f && crest.z < h+.08f && std::abs(crest.y) < .05f);
-            assert(crest.x*side < -.10f && strap.y > .04f && strap.z < h);
+            auto crest = rig::add(back,rotation.world({side*.11f,-.08f,.067f}));
+            auto strap = rig::add(back,rotation.world({side*.13f,-.17f,-.05f}));
+            assert(crest.z > back.z+.06f && std::abs(crest.y) < .05f);
+            assert(crest.x*side < -.10f && strap.y > .04f && strap.z < back.z);
         }
-        const int scans = world.boneReads;
         for (int i = 0; i < 50; ++i) r.frame();
-        assert(world.boneReads == scans && world.attaches == 1 && !world.plays);
-
+        assert(world.attaches == 1 && !world.plays && !world.positions);
         r.open();
-        assert(!world.attachedBone && std::abs(world.offset.z-back.z) < .001f);
+        assert(world.detaches == 1 && world.frozen && world.clip == 0x7AA5B7F4 && !world.propClip);
+        assert(world.offset.z == back.z && world.rotation.z == 181);
         auto sample = [&](int steps) {
             for (int i = 0; i < steps; ++i) {
                 const auto before = world.offset, angle = world.rotation;
                 r.frame(0,20);
-                assert(!world.attachedBone && world.attached && world.offset.z > .07f);
+                assert(world.frozen && !world.attached && world.detaches == 1 && world.offset.z > .07f);
                 const auto shift = rig::sub(world.offset,before);
                 const auto turn = rig::sub(world.rotation,angle);
                 if (rig::dot(shift,shift) >= .04f*.04f || rig::dot(turn,turn) >= 12.f*12.f)
@@ -251,47 +258,127 @@ void shoulderFit() {
         };
         sample(229);
         r.frame(0,20);
-        assert(world.offset.x < -.19f && world.offset.z > .13f && world.propClip == 0x974C7435);
+        assert(world.offset.x < -.19f && world.offset.z > .13f && world.clip == 0x6FAD1258 && !world.propClip);
+        const auto writes = world.positions;
+        r.frame(0,400);
+        assert(world.positions == writes && world.rotation.z == 83);
+        world.heading = 359;
+        r.frame();
+        assert(world.rotation.z == 82);
+        world.heading = 1;
+        r.frame();
+        assert(world.rotation.z == 84);
+        world.heading = 0;
         r.frame(dp::close);
+        assert(!fakeHost()->blocked && world.clip == 0x1587F52D);
         sample(164);
         r.frame(0,20);
-        assert(world.attachedBone == 17 && world.spawned == 1 && !world.clip && !world.propClip);
-        assert(std::abs(body(world.offset).z-back.z) < .001f);
+        assert(world.attached && !world.frozen && world.spawned == 1 && !world.clip && !world.propClip);
+        assert(world.detaches == 1 && world.attaches == 2 && world.offset.z == back.z && world.rotation.z == 181);
+        for (int i : {1,2,3,1,3,2,3}) {
+            auto f = r.menu.forModel(i);
+            if (i != 3) { f.bone = 0x384D; f.axes[5] = i*22; }
+            r.menu.preview(f,r.now);
+            r.frame(0,350);
+            if (i == 3) assert(!world.attachedBone && world.rotation.z == 181 && world.offset.z == back.z);
+            else assert(world.attachedBone == 17 && world.rotation.z == i*22);
+        }
+        assert(r.menu.forModel(2).axes[5] == 44 && r.menu.forModel(1).axes[5] == 22);
+        world.badPoint = true;
+        r.open();
+        assert(world.attached && !world.frozen && !world.clip && world.shows("DAYPACK"));
     }
-    for (auto actor : {jason, lucia}) {
+    reset();
+    {
+        Run r;
+        auto f = r.menu.fit();
+        f.axes[3] = 360;
+        f.axes[4] = 270;
+        f.animation = Animation::bag;
+        r.menu.preview(f,r.now);
+        r.frame();
+        fakeHost()->absent = 0xB818030E885E113A;
+        r.open();
+        assert(world.frozen && !world.plays && !world.streams);
+        assert(world.rotation.x == 0 && world.rotation.y == -90);
+        world.moving = true;
+        r.frame();
+        assert(world.attached && !world.frozen && world.rotation.x == 360 && world.rotation.y == 270);
+    }
+    std::cout << "OK  Both root fits, model swaps, continuous sweep, grip turns, invalid position and return\n";
+}
+
+void outfitStraps() {
+    for (auto actor : {jason,lucia}) {
         reset();
         world.owner.actor = actor;
-        Mount upright{};
-        { Run straight; upright = {world.offset,world.rotation}; }
-        world.leaning = true;
-        Run bent;
-        assert(world.attachedBone == 17);
-        const auto shift = rig::sub(world.offset,upright.position);
-        assert(rig::dot(shift,shift) < .000001f);
-        const auto ref = rig::rotation(upright.angles), fit = rig::rotation(world.rotation);
-        assert(rig::dot(ref.up,fit.up) > .9999f && rig::dot(ref.forward,fit.forward) > .9999f);
-    }
-    for (int i=0; i<5; ++i) {
-        reset();
-        if (i==0) world.missingShoulder = true;
-        if (i==1) world.flatSocket = true;
-        if (i==2) fakeHost()->absent = rig::boneCoords;
-        if (i==3) world.boneIndex = -1;
-        if (i==4) world.failAttachment = true;
         Run r;
-        assert(!world.attachedBone && world.attached && world.offset.z > .44f);
-        assert(world.offset.y < -.10f && std::abs(world.rotation.z) > 179.f);
+        assert(!world.streamsForStraps);
+        auto f = r.menu.fit();
+        f.straps = Straps::ws05;
+        r.menu.preview(f,r.now);
+        world.clothesStreaming = true;
+        r.frame();
+        r.frame();
+        assert(world.streamsForStraps == 1 && !world.fitted);
+        world.clothesStreaming = false;
+        r.frame();
+        r.frame();
+        assert(world.strapID == (actor == jason ? 0x016E474Bu : 0x67CEEB4Cu) && world.attaches == 1);
+        assert(!std::strcmp(r.menu.fitStatus(),"Outfit straps"));
+        r.open();
+        assert(!world.strapID && world.unfitted == 1);
+        r.frame(dp::close,4600);
+        r.frame(0,3300);
+        r.frame();
+        r.frame();
+        assert(world.fitted == 2);
+        f.straps = Straps::outfit;
+        r.menu.preview(f,r.now);
+        r.frame();
+        r.frame();
+        assert(world.strapID == (actor == jason ? 0xEAAB6B3Du : 0xC8E21801u));
+        world.bags = 1;
+        r.frame();
+        assert(!world.strapID && !world.live && world.unfitted == 3);
     }
-    std::cout << "OK  Both shoulder fits, strap direction, full motion sweep, idle cost and missing bone fallbacks\n";
+    for (int i=0; i<6; ++i) {
+        reset();
+        Run r;
+        if (i == 0) { world.strapID = 0x016E474B; world.strapRecord = 32; }
+        if (i == 1) world.strapBusy = true;
+        if (i == 2) world.clothesMissing = true;
+        if (i == 3) world.clothesStreaming = true;
+        if (i == 4) fakeHost()->absent = 0xD91AA37E72B91618;
+        auto f = r.menu.fit();
+        f.straps = Straps::ws05;
+        r.menu.preview(f,r.now);
+        r.frame();
+        r.frame();
+        r.frame(0,2000);
+        if (i == 5) { assert(world.fitted == 1); ++world.strapRecord; }
+        else assert(!world.fitted);
+        r.menu.suspend();
+        assert(!world.unfitted && !world.live);
+        if (i==0 || i==5) assert(world.strapID == 0x016E474B);
+    }
+    std::cout << "OK  WS05 and regular straps, existing outfits, streaming, replacement and stash pickup\n";
 }
 
 void animations() {
+    struct PairRun : Run {
+        PairRun() {
+            auto f = menu.fit();
+            f.animation = Animation::paired;
+            menu.preview(f, now);
+        }
+    };
     constexpr uint32_t opening = 0x7AA5B7F4, holding = 0x6FAD1258, returning = 0x1587F52D;
     constexpr uint32_t openingBag = 0x4EEAE319, holdingBag = 0x974C7435, returningBag = 0x81DFFF98;
     for (const auto actor : {jason, lucia}) {
         reset();
         world.owner.actor = actor;
-        Run r;
+        PairRun r;
         auto fit = r.menu.fit();
         assert(fit.rucksack());
         fit.bone = actor == jason ? 0 : 0x384D;
@@ -302,7 +389,9 @@ void animations() {
         const auto back = world.offset;
         const auto bone = world.attachedBone;
         const auto angles = world.rotation;
+        world.socketPose = {{.025f,-.145f,.49f},{2.f,-5.f,-179.f}};
         r.open();
+        if (bone) assert(world.offset.z == .49f && world.rotation.z == 181);
         assert(world.clip == opening && world.propClip == openingBag && world.streams == 2);
         assert(world.offset.z > .47f && world.offset.y < -.12f && !world.attachedBone);
         // F10 and transfers are live before the first animation finishes.
@@ -321,17 +410,17 @@ void animations() {
         r.frame(dp::close);
         assert(world.clip == returning && world.propClip == returningBag && !fakeHost()->blocked);
         r.frame(0, 3299);
-        assert(world.clip == returning && world.attaches == mounts + 1);
+        assert(world.clip == returning && world.attaches == mounts);
         assert(world.offset.z > .47f && world.offset.y < -.12f);
         r.frame(0, 1);
         assert(!world.clip && !world.propClip && world.stops == world.plays && world.releases == 2);
-        assert(world.spawned == count && world.attachedBone == bone && world.attaches == mounts + 2);
+        assert(world.spawned == count && world.attachedBone == bone && world.attaches == mounts + 1);
         assert(world.rotation.z == angles.z && world.rotation.y == angles.y && world.offset.y == back.y);
         assert(world.spendCalls == 1 && !world.gives && world.plays == 6);
     }
     reset();
     {
-        Run r;
+        PairRun r;
         r.open();
         r.frame(dp::close, 250);
         assert(!fakeHost()->blocked && world.clip == opening);
@@ -350,7 +439,7 @@ void animations() {
     }
     for (int i = 0; i < 10; ++i) {
         reset();
-        Run r;
+        PairRun r;
         if (i == 0) world.delayClips = true;
         if (i == 1) fakeHost()->absent = 0xB818030E885E113A;
         if (i == 2) world.refuseClip = true;
@@ -363,7 +452,7 @@ void animations() {
             r.frame(0, 300);
         }
         if (i == 7) r.menu.showBag(false);
-        if (i == 8) world.failAttachment = true;
+        if (i == 8) fakeHost()->absent = 0x294E68AB82610485;
         if (i == 9) world.aiming = true;
         r.open();
         r.frame(0, 350);
@@ -378,7 +467,7 @@ void animations() {
     }
     for (int i = 0; i < 6; ++i) {
         reset();
-        Run r;
+        PairRun r;
         r.open();
         r.frame(0, 4800);
         r.frame(0, 300);
@@ -395,7 +484,7 @@ void animations() {
     }
     reset();
     {
-        Run r;
+        PairRun r;
         world.delayClips = true;
         r.open();
         assert(!world.clip && world.shows("DAYPACK"));
@@ -414,7 +503,7 @@ void animations() {
     }
     reset();
     {
-        Run r;
+        PairRun r;
         world.dict = 0xBC9CC230;
         world.clip = opening; // owned by another script
         r.open();
@@ -432,7 +521,7 @@ void animations() {
         menu.suspend();
         assert(!world.clip && world.stops == 1 && !world.removed); // reused object is left alone
     }
-    std::cout << "OK  Paired rucksack clips, no prop spin, immediate transfers, early close, clock and interruptions\n";
+    std::cout << "OK  Optional native pair, immediate transfers, early close, clock and interruptions\n";
 }
 
 void bagSafety() {
@@ -608,10 +697,13 @@ void loader() {
         std::ofstream(ini) << "[Daypack]\nModel=3\nForward=-18\nUp=2\nBone=24818\n[Untouched]\nFavorite=716\n";
         Store previous;
         Config config{};
-        assert(previous.open(nullptr,config) && config.style.axes == Style::shoulder);
+        assert(previous.open(nullptr,config) && config.style.axes == Style::shoulder && !config.style.bone);
+        std::ofstream(ini) << "[Daypack]\nFitVersion=2\nModel=3\nForward=-12\nUp=0\nYaw=0\nBone=24818\n";
+        assert(previous.open(nullptr,config) && config.style.axes == Style::shoulder && !config.style.bone);
         config.style.axes = Style::casual;
+        config.style.straps = Straps::ws05;
         assert(previous.saveStyle(config.style)); // The same values are allowed as deliberate edits.
-        assert(previous.open(nullptr,config) && config.style.axes == Style::casual);
+        assert(previous.open(nullptr,config) && config.style.axes == Style::casual && config.style.straps == Straps::ws05);
     }
     std::ofstream(ini) << "[Daypack]\nModel=2\nUp=9\nBone=4212\nProfile=1\nOpenKey=121\nPadButtons=33\n"
                           "[Untouched]\nFavorite=716\n";
@@ -668,7 +760,7 @@ void loader() {
     KeroseneAddonInfoV1 data{};
     data.size = sizeof data;
     assert(info(&data) == KEROSENE_OK && data.abi_minor == 3 && !std::strcmp(data.id, "gtavi-daypack"));
-    assert(!std::strcmp(data.version, "0.1.5"));
+    assert(!std::strcmp(data.version, "0.1.6"));
     KeroseneApiV1 api{};
     api.size = sizeof api;
     api.abi_major = 1;
@@ -680,9 +772,9 @@ void loader() {
     bind(api);
     api.register_tick = [](void*, KeroTickFn fn, void*) -> int32_t { tick = fn; return KEROSENE_OK; };
     api.subscribe = [](void*, uint32_t, KeroEventFn fn, void*) -> int32_t { off = fn; return 1; };
-    assert(start(&api) == KEROSENE_OK && off && tick && linked && actions.size() == 5 && rows.size() == 9);
+    assert(start(&api) == KEROSENE_OK && off && tick && linked && actions.size() == 5 && rows.size() == 10);
     assert(rows.at("Animations").value == 2);
-    assert(rows.at("Model").value == 1 && rows.at("Up").value == 9 && rows.at("Attachment").value == 4);
+    assert(rows.at("Model").value == 1 && rows.at("Up").value == 9 && rows.at("Attachment").value == 3);
     assert(world.model == 0xDD8AE069395A9438ull);
     flags = KEROSENE_STATE_MENU_OPEN;
     change("Up", 15);
@@ -715,17 +807,27 @@ void loader() {
     step();
     assert(!world.attachedBone && preview() == "Root fallback *" && std::abs(world.offset.z - .40f) < .001f);
     world.boneIndex = 17;
-    change("Attachment", 3);
+    change("Attachment", 0);
     step();
     assert(!world.attachedBone && preview() == "On root *");
     change("Model", 0);
     change("Model", 2);
     step();
     assert(world.spawned == count);
-    Sleep(230);
+    Sleep(350);
     step();
     assert(world.spawned == count + 1 && world.model == 0x57147A01FDD70491ull && world.attached);
     assert(GetPrivateProfileIntW(L"Daypack", L"Model", 0, ini.c_str()) == 2); // preview only
+    assert(rows.at("Right").value == 0 && rows.at("Yaw").value == 1 && world.rotation.z == 181);
+    const unsigned beforeStraps = h->gameBaseReads;
+    change("Straps", 1);
+    assert(beforeStraps == h->gameBaseReads);
+    step();
+    assert(preview() == "Bag straps only *" && !world.fitted && h->gameBaseReads == beforeStraps + 1);
+    change("Straps", 0);
+    change("Right", -8);
+    change("Yaw", 12);
+    step();
     change("Animations", 1);
     actions.at("Save fit")(nullptr);
     assert(notice == "Fit saved to Daypack.ini" && preview() == "On root");
@@ -733,7 +835,7 @@ void loader() {
     Store fresh;
     assert(fresh.open(nullptr, readBack) && readBack.style.model == 3 && !readBack.style.bone);
     assert(readBack.style.animation == Animation::bag);
-    const std::array<int, 6> expected{-8, -13, 4, -35, 17, 90};
+    const std::array<int, 6> expected{-8, -12, 0, 0, 0, 12};
     assert(readBack.style.axes == expected && readBack.key == VK_F10 && readBack.pad == 33);
     assert(GetPrivateProfileIntW(L"Untouched", L"Favorite", 0, ini.c_str()) == 716);
     actions.at("Reset fit")(nullptr);
@@ -741,20 +843,20 @@ void loader() {
     change("Animations", 0);
     step();
     assert(rows.at("Model").value == 2 && !rows.at("Attachment").value && rows.at("Forward").value == -12);
-    assert(!rows.at("Yaw").value && world.requestedBone == 0x384E && preview() == "Shoulders *");
+    assert(rows.at("Yaw").value == 1 && !world.attachedBone && preview() == "On root *");
     assert(SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_READONLY));
     actions.at("Save fit")(nullptr);
     assert(notice.find("Cannot save") != std::string::npos);
     assert(SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_NORMAL));
     actions.at("Revert")(nullptr);
     step();
-    assert(rows.at("Right").value == -8 && rows.at("Attachment").value == 3 && preview() == "On root");
+    assert(rows.at("Right").value == -8 && rows.at("Attachment").value == 0 && preview() == "On root");
     assert(rows.at("Animations").value == 1);
     assert(saved().used() == 2 && world.trunks == 1 && !world.spendCalls && !world.gives);
     std::cout << "OK  Live fit, model debounce, root fallback, save, reset, failed write and revert\n";
     world.interrupted = true;
     change("Model", 0);
-    Sleep(225);
+    Sleep(350);
     step();
     assert(!world.live && !world.attached && world.bags == 1 && !h->blocked);
     world.interrupted = false;
@@ -772,12 +874,12 @@ void loader() {
     step();
     Sleep(1550);
     step();
-    assert(h->blocked && world.shows("Duke 1922") && !world.clip && world.propClip == 0x4EEAE319);
+    assert(h->blocked && world.shows("Duke 1922") && !world.clip && !world.propClip && world.frozen);
     world.gameMs += 4600;
     step();
-    assert(!world.clip && world.propClip == 0x974C7435);
+    assert(!world.clip && !world.propClip && world.frozen && world.offset.x < -.19f);
     step(VK_ESCAPE);
-    assert(!world.clip && world.propClip == 0x81DFFF98 && !h->blocked);
+    assert(!world.clip && !world.propClip && world.frozen && !h->blocked);
     world.gameMs += 3300;
     step();
     assert(!world.clip && !world.propClip && world.attached && world.offset.y < 0.f);
@@ -786,10 +888,10 @@ void loader() {
     step();
     flags = 0;
     step(VK_F10);
-    assert(h->blocked && world.clip == 0x7AA5B7F4 && world.propClip == 0x4EEAE319);
+    assert(h->blocked && world.clip == 0x7AA5B7F4 && !world.propClip && world.frozen);
     world.gameMs += 4600;
     step();
-    assert(world.clip == 0x6FAD1258 && world.propClip == 0x974C7435);
+    assert(world.clip == 0x6FAD1258 && !world.propClip && world.frozen && world.offset.x < -.19f);
     off(nullptr, nullptr);
     step();
     assert(!world.attached && !h->blocked && !world.clip && !world.propClip && world.streams == world.releases);
@@ -806,7 +908,7 @@ void loader() {
     assert(asi);
     bind(api);
     assert(loadExport<KeroseneAddonInitFn>(asi, "kerosene_addon_init")(&api) == KEROSENE_OK);
-    assert(rows.at("Model").value == 2 && rows.at("Right").value == -8 && rows.at("Attachment").value == 3);
+    assert(rows.at("Model").value == 2 && rows.at("Right").value == -8 && rows.at("Attachment").value == 0);
     assert(rows.at("Animations").value == 1);
     loadExport<KeroseneAddonShutdownFn>(asi, "kerosene_addon_shutdown")();
     assert(FreeLibrary(asi));
@@ -839,6 +941,7 @@ int main() {
     supplies();
     firearms();
     shoulderFit();
+    outfitStraps();
     animations();
     bagSafety();
     transitions();

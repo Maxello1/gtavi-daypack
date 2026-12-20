@@ -9,6 +9,8 @@ void Menu::configure(HMODULE module) {
     if (configured) return;
     storageReady = store.open(module, config);
     savedStyle = config.style;
+    for (int i = 0; i < 3; ++i) fittings[i].choose(i + 1);
+    fittings[config.style.model-1] = config.style;
     visible = config.visible;
     configured = true;
 }
@@ -18,11 +20,24 @@ void Menu::start(HMODULE module) {
     ready = supported();
 }
 
+Style Menu::forModel(int model) const {
+    auto next = fittings.at(model-1);
+    next.animation = config.style.animation;
+    next.straps = config.style.straps;
+    return next;
+}
+
 void Menu::preview(const Style& style, uint64_t now) {
-    // Changing only the gesture preference needs no reattachment.
+    if (style.model < 1 || style.model > 3) return;
+    fittings[style.model-1] = style;
+    // Neither preference changes the prop's attachment.
     config.style.animation = style.animation;
+    if (style.straps != config.style.straps) {
+        config.style.straps = style.straps;
+        nextCheck = 0;
+    }
     if (style == config.style && !fitFailed) return;
-    if (style.model != config.style.model) swapAt = now + 160;
+    if (style.model != config.style.model) swapAt = now + 300;
     config.style = style;
     fitDirty = true;
     fitFailed = false;
@@ -39,11 +54,14 @@ const char* Menu::fitStatus() const {
     if (!visible) return "Hidden";
     if (fitFailed) return "Unavailable";
     if (!stable.ped.valid()) return "Paused";
-    return fitDirty ? "Updating" : bag.status();
+    if (fitDirty) return "Updating";
+    if (const auto label = straps.status()) return label;
+    return bag.status();
 }
 
 void Menu::suspend() {
     motion.cancel(bag);
+    straps.clear();
     bag.remove();
     stable = {};
     opened = waiting = settled = opening = false;
@@ -59,6 +77,7 @@ void Menu::showBag(bool show) {
     visible = show;
     if (!show) {
         motion.cancel(bag);
+        straps.clear();
         bag.remove();
     } else nextSpawn = 0;
 }
@@ -248,6 +267,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         if (visible && clear && !opened && !motion.active() && now >= nextSpawn && now >= swapAt &&
             (fitDirty || !bag.attached(player))) {
             nextSpawn = now + 10000;
+            if (!bag.matches(config.style)) straps.clear();
             fitDirty = false;
             const bool attached = bag.update(player, config.style);
             if (!visible || !(player == stable) || (attached && !bag.matches(config.style))) bag.remove();
@@ -274,6 +294,12 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
             }
             keys = 0; // the controller combo includes a navigation button
         }
+        // Outfit pieces are worn only while the pack sits on the back.
+        // Make all wardrobe calls on the script thread, never the fit editor.
+        if (config.style.straps != Straps::builtIn && visible && clear && !motion.active() &&
+            !fitDirty && !fitFailed && bag.attached(player))
+            straps.update(player,config.style.straps,now);
+        else straps.clear();
     }
 
     if (opened) {

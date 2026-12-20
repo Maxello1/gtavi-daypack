@@ -66,9 +66,6 @@ float ease(float t, float start, float end) {
 
 float mix(float a, float b, float weight) { return a + (b-a)*weight; }
 
-bool closeEnough(Vector3 a, Vector3 b, float epsilon) {
-    return std::abs(a.x-b.x) < epsilon && std::abs(a.y-b.y) < epsilon && std::abs(a.z-b.z) < epsilon;
-}
 } // namespace
 
 void Motion::stopPair(const Wearable& bag) {
@@ -76,7 +73,7 @@ void Motion::stopPair(const Wearable& bag) {
     const auto& c = pairs[static_cast<int>(stage)];
     if (full && vh::invoke<bool>(exists, actor))
         vh::invoke<void>(stop, actor, c.dict, c.person, 1.f);
-    if (prop == bag.verifiedObject())
+    if (paired && prop == bag.verifiedObject())
         vh::invoke<void>(stop, prop, c.dict, c.bag, 1.f);
     stage = Stage::loading;
 }
@@ -84,8 +81,10 @@ void Motion::stopPair(const Wearable& bag) {
 void Motion::cancel(const Wearable& bag) {
     if (!active()) return;
     stopPair(bag);
-    vh::invoke<void>(unload, back);
-    vh::invoke<void>(unload, underarm);
+    if (full) {
+        vh::invoke<void>(unload, back);
+        vh::invoke<void>(unload, underarm);
+    }
     *this = {};
 }
 
@@ -98,31 +97,39 @@ void Motion::finish(const Player& player, Wearable& bag, const Style& style) {
 void Motion::begin(const Player& player, Wearable& bag, const Style& style, uint64_t now) {
     if (active() || style.animation == Animation::off || !style.rucksack() ||
         !bag.matches(style) || !bag.attached(player) || busy(player)) return;
-    for (auto id : {request, loaded, unload, play, stop, playing}) {
-        if (!nativeExists(id)) {
-            logLine("[Daypack] Rucksack playback unavailable. Keeping fitted pack");
-            return;
+    if (style.animation != Animation::bag) {
+        for (auto id : {request, loaded, unload, play, stop, playing}) {
+            if (!nativeExists(id)) {
+                logLine("[Daypack] Rucksack playback unavailable. Keeping fitted pack");
+                return;
+            }
         }
     }
     actor = player.ped;
     prop = bag.verifiedObject();
-    full = style.animation == Animation::full;
+    paired = style.animation == Animation::paired;
+    full = style.animation != Animation::bag;
     since = now;
-    vh::invoke<void>(request, back);
-    vh::invoke<void>(request, underarm);
+    if (full) {
+        vh::invoke<void>(request, back);
+        vh::invoke<void>(request, underarm);
+    }
 }
 
 bool Motion::startPair(Stage next, uint64_t now, uint32_t gameTime) {
     const auto& c = pairs[static_cast<int>(next)];
-    if (!vh::invoke<bool>(loaded, c.dict) || isPlaying(prop, c.dict, c.bag) ||
+    if ((full && !vh::invoke<bool>(loaded, c.dict)) || (paired && isPlaying(prop, c.dict, c.bag)) ||
         (full && isPlaying(actor, c.dict, c.person))) return false;
     PlaySettings settings{};
     settings.dict = c.dict;
     settings.duration = static_cast<int>(c.loop ? c.ms * 12 : c.ms);
     settings.loop = c.loop ? 1 : 0;
-    // No yield between the two native submissions. Don't clear other tasks.
-    settings.clip = c.bag;
-    vh::invoke<void>(play, prop, &settings);
+    // The optional native pair also deforms the prop. The default keeps
+    // the object rigid so its root track cannot fight the carry mount.
+    if (paired) {
+        settings.clip = c.bag;
+        vh::invoke<void>(play, prop, &settings);
+    }
     if (full) {
         auto person = settings;
         person.clip = c.person;
@@ -136,7 +143,7 @@ bool Motion::startPair(Stage next, uint64_t now, uint32_t gameTime) {
 }
 
 bool Motion::position(Wearable& bag, uint32_t elapsed) {
-    // An attached prop does not inherit the carry clip's mover. Its pivot
+    // The loose prop follows one continuous path. Its pivot
     // is at the top of the pack. Turn the long side forward under the arm,
     // keeping the pivot behind the elbow and clear of the player's back.
     const float t = elapsed * .001f;
@@ -171,16 +178,13 @@ bool Motion::position(Wearable& bag, uint32_t elapsed) {
                        mix(b.y,a.y,ease(t,.16f,.86f)),
                        mix(b.z,a.z,ease(t,.27f,.71f))-16.f*over};
     }
-    // No repeated native mounts during the looping hold, paused frames or
-    // the still portion of either clip.
-    if (closeEnough(current.position,next.position,.001f) && closeEnough(current.angles,next.angles,.25f)) return true;
-    current = next;
     return bag.move(next);
 }
 
 void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint64_t now, bool open) {
     if (!active()) return;
-    if (actor != player.ped || prop != bag.verifiedObject() || !bag.attached(player) || busy(player)) {
+    if (actor != player.ped || prop != bag.verifiedObject() ||
+        !(aligned ? bag.animating(player) : bag.attached(player)) || busy(player)) {
         finish(player, bag, style);
         return;
     }
@@ -189,7 +193,7 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
     const uint32_t clock = nativeExists(timer) ? vh::invoke<uint32_t>(timer) : static_cast<uint32_t>(now);
     if (stage == Stage::loading) {
         if (!open) { cancel(bag); return; }
-        if (!vh::invoke<bool>(loaded, back) || !vh::invoke<bool>(loaded, underarm)) {
+        if (full && (!vh::invoke<bool>(loaded, back) || !vh::invoke<bool>(loaded, underarm))) {
             if (now - since >= 1500) {
                 logLine("[Daypack] Rucksack streaming timed out. Keeping fitted pack");
                 cancel(bag);
@@ -199,7 +203,6 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
         aligned = true;
         if (!bag.alignForPlayback(player, style, worn) || !startPair(Stage::opening, now, clock))
             finish(player, bag, style);
-        else current = worn;
         return;
     }
 
@@ -212,7 +215,7 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
     }
     if (now >= checkAt && elapsed < end - 180) {
         checkAt = now + 250;
-        const bool propPlaying = isPlaying(prop, c.dict, c.bag);
+        const bool propPlaying = !paired || isPlaying(prop, c.dict, c.bag);
         const bool actorPlaying = !full || isPlaying(actor, c.dict, c.person);
         if (!propPlaying || !actorPlaying) {
             if (!confirmed && elapsed < 800) return;
@@ -222,8 +225,8 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
             return;
         }
         if (!confirmed && stage == Stage::opening)
-            logLine(full ? "[Daypack] Rucksack opening confirmed on character and bag" :
-                           "[Daypack] Rucksack opening confirmed on bag");
+            logLine(paired ? "[Daypack] Native pair playing" :
+                    full ? "[Daypack] Character and steady carry playing" : "[Daypack] Steady carry only");
         confirmed = true;
     }
 

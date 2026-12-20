@@ -9,6 +9,9 @@ constexpr uint64_t exists = 0xD1F0E9882BD42914, modelOf = 0x6DEF2C9A2589560C,
     coords = 0x6C660BB25792A0F9, boneIndex = 0x41A551CEC0BD72F7,
     visible = 0x37B27ED0E86B4B03, collision = 0xF6BAC47309907DF6,
     attach = 0x54F86920946442C7, attachedTo = 0x6B68FAC1EAB5C3AD,
+    freeze = 0x294E68AB82610485, worldPoint = 0x4F1ED7B7E7660CD7,
+    localPoint = 0xD3651963B68394E5, rotationOf = 0x3CD34B701F635079,
+    setPos = 0x53E25C7ADC65CCAE, setAngles = 0x0121BBE16337CEB2, headingOf = 0x91D0AAF83DCF226A,
     detach = 0x4071352C9B321629, erase = 0x42E65B68B32C7387;
 }
 
@@ -24,7 +27,6 @@ bool Wearable::attached(const Player& player) const {
 
 const char* Wearable::status() const {
     if (!object.valid()) return "Waiting";
-    if (measured) return activeBone > 0 ? "Shoulders" : "Shoulders (root)";
     if (activeBone < 0) return "Root fallback";
     return activeBone ? "On bone" : "On root";
 }
@@ -32,6 +34,7 @@ const char* Wearable::status() const {
 void Wearable::remove() {
     if (ownsObject()) {
         vh::invoke<void>(visible, object, FALSE);
+        if (moving) vh::invoke<void>(freeze,object,FALSE);
         if (vh::invoke<bool>(attachedTo, object, target)) vh::invoke<void>(detach, object, FALSE, FALSE);
         vh::invoke<void>(erase, &object);
     }
@@ -39,28 +42,76 @@ void Wearable::remove() {
     target = {};
     model = 0;
     activeBone = 0;
-    measured = false;
+    moving = false;
+}
+
+bool Wearable::animating(const Player& player) const {
+    return moving && target == player.ped && ownsObject() && !vh::invoke<bool>(attachedTo, object, target);
 }
 
 bool Wearable::alignForPlayback(const Player& player, const Style& style, Mount& worn) {
     if (!attached(player)) return false;
-    // Sample again now that the player is standing still. The object clip
-    // bends the pack but the attachment still owns the position of its pivot.
-    const rig::Shoulders fit(player, style.bone != 0);
-    worn = fit.worn(style);
-    worn.angles.z = 180.f + std::remainder(worn.angles.z-180.f, 360.f);
+    for (auto id : {freeze, worldPoint, setPos, setAngles, headingOf})
+        if (!nativeExists(id)) return false;
+    heading = vh::invoke<float>(headingOf,target);
+    if (!std::isfinite(heading)) return false;
+    heading = std::remainder(heading,360.f);
+    worn = rig::root(player,style);
+    if (activeBone > 0) {
+        // A manual socket can sit far from Root. Start where the bag is
+        // now without changing the saved fit or sampling the character rig.
+        if (!nativeExists(localPoint) || !nativeExists(rotationOf)) return false;
+        const auto origin = vh::invoke<Vector3>(coords,object,TRUE);
+        const auto p = vh::invoke<Vector3>(localPoint,target,origin);
+        auto angles = vh::invoke<Vector3>(rotationOf,object,2);
+        if (!(std::abs(p.x) < 1.5f && std::abs(p.y) < 1.5f && p.z > .05f && p.z < 1.5f) ||
+            !std::isfinite(angles.x) || !std::isfinite(angles.y) || !std::isfinite(angles.z)) return false;
+        angles.z -= heading;
+        worn = {p,angles};
+    }
+    // Choose the closest equivalent orientation to the underarm pose.
+    // This also handles saved manual turns such as pitch +360 or roll +270.
+    worn.angles.x = std::remainder(worn.angles.x,360.f);
+    worn.angles.y = -98.f + std::remainder(worn.angles.y+98.f,360.f);
+    worn.angles.z = 83.f + std::remainder(worn.angles.z-83.f,360.f);
+    vh::invoke<void>(detach,object,FALSE,FALSE);
+    if (vh::invoke<bool>(attachedTo,object,target)) return false;
+    moving = true;
+    lastWorld = {};
+    vh::invoke<void>(freeze,object,TRUE);
     return move(worn);
 }
 
 bool Wearable::move(const Mount& pose) {
-    // The caller checks both the exact object and its parent in this tick.
-    vh::invoke<void>(detach, object, FALSE, FALSE);
-    vh::invoke<void>(attach, object, target, 0, pose.position, pose.angles, FALSE, FALSE, FALSE, FALSE, 2);
-    return vh::invoke<bool>(attachedTo, object, target);
+    // One writer for the pivot. Reattaching every frame restarts attachment
+    // interpolation and can turn a small yaw change into a full revolution.
+    if (!moving) return false;
+    const auto world = vh::invoke<Vector3>(worldPoint,target,pose.position);
+    const auto yaw = vh::invoke<float>(headingOf,target);
+    if (!std::isfinite(world.x) || !std::isfinite(world.y) || !std::isfinite(world.z) || !std::isfinite(yaw) ||
+        (!world.x && !world.y && !world.z))
+        return false;
+    heading += std::remainder(yaw-heading,360.f);
+    auto angles = pose.angles;
+    angles.z += heading;
+    // Follow small player turns even during grip. Skip redundant writes
+    // when the world pose is unchanged.
+    const auto& p = lastWorld.position;
+    const auto& a = lastWorld.angles;
+    if (p.x == world.x && p.y == world.y && p.z == world.z &&
+        a.x == angles.x && a.y == angles.y && a.z == angles.z) return true;
+    vh::invoke<void>(setPos,object,world,TRUE,TRUE,FALSE,-1.f);
+    vh::invoke<void>(setAngles,object,angles,2,FALSE);
+    lastWorld = {world,angles};
+    return true;
 }
 
 bool Wearable::restore(const Player& player, const Style& style) {
     if (target != player.ped || !ownsObject()) return false;
+    if (moving) {
+        moving = false;
+        vh::invoke<void>(freeze,object,FALSE);
+    }
     if (vh::invoke<bool>(attachedTo, object, target)) vh::invoke<void>(detach, object, FALSE, FALSE);
     return attachTo(player, style);
 }
@@ -94,61 +145,29 @@ bool Wearable::update(const Player& player, Style style) {
     if (inspect(now) || !(player == now)) { remove(); return false; }
     if (!attachTo(player, style)) return false;
     vh::invoke<void>(visible, object, TRUE);
-    if (measured)
-        logLine(activeBone > 0 ? "[Daypack] Shoulder fit attached to spine" :
-                                 "[Daypack] Shoulder fit attached to root. Socket unavailable");
-    else if (activeBone < 0 && style.rucksack())
-        logLine("[Daypack] Shoulder fit unavailable. Using character height");
-    else
-        logLine(activeBone > 0 ? "[Daypack] Backpack attached to bone" : "[Daypack] Backpack attached to root");
+    logLine(activeBone > 0 ? "[Daypack] Backpack attached to bone" :
+            style.rucksack() ? "[Daypack] Rucksack attached to stable root" : "[Daypack] Backpack attached to root");
     return true;
 }
 
 bool Wearable::attachTo(const Player& player, const Style& style) {
-    measured = false;
-    if (style.rucksack() && (style.bone == Style::automatic || style.bone == rig::spine3 ||
-                             style.bone == rig::spine2 || !style.bone)) {
-        const rig::Shoulders fit(player, style.bone != 0);
-        const auto worn = fit.worn(style);
-        measured = fit.measured;
-        if (fit.measured) {
-            const int tag = style.bone == Style::automatic ? rig::spine4 : style.bone;
-            const int index = vh::invoke<int>(boneIndex, target, tag);
-            auto local = worn;
-            if (index > 0 && index < 65535 && fit.onBone(target, tag, local)) {
-                vh::invoke<void>(attach, object, target, index, local.position, local.angles, FALSE, FALSE, FALSE, FALSE, 2);
-                if (attached(player)) {
-                    activeBone = tag;
-                    return true;
-                }
-            }
-        }
-        if (!ownsObject()) { remove(); return false; }
-        vh::invoke<void>(attach, object, target, 0, worn.position, worn.angles, FALSE, FALSE, FALSE, FALSE, 2);
-        if (!attached(player)) { remove(); return false; }
-        activeBone = style.bone ? -1 : 0;
-        return true;
-    }
-    const auto& a = style.axes;
-    auto place = [&](int index) {
-        Vector3 offset{a[0] / 100.f, a[1] / 100.f, a[2] / 100.f + (index ? 0.f : .36f)};
-        Vector3 rotation{static_cast<float>(a[3]), static_cast<float>(a[4]), static_cast<float>(a[5])};
-        if (style.rucksack()) rotation.z += 180.f; // Custom INI socket
-        // The spine's long axis is local X. Compensate for the quarter turn
-        // visible on Backpack B and keep Right/Up meaningful in the editor.
-        if (index && (style.bone == 0x384D || style.bone == 0x384C)) {
-            offset = {offset.z, offset.y, -offset.x};
-            rotation.y += 90.f;
-        }
-        vh::invoke<void>(attach, object, target, index, offset, rotation, FALSE, FALSE, FALSE, FALSE, 2);
+    const auto place = [&](int index, const Mount& fit) {
+        vh::invoke<void>(attach, object, target, index, fit.position, fit.angles, FALSE, FALSE, FALSE, FALSE, 2);
         return attached(player);
     };
-    const int bone = style.bone ? vh::invoke<int>(boneIndex, target, style.bone) : 0;
-    if (bone > 0 && bone < 65535 && place(bone)) {
-        activeBone = style.bone;
-        return true;
+    if (style.bone) {
+        const int index = vh::invoke<int>(boneIndex,target,style.bone);
+        if (index > 0 && index < 65535) {
+            auto fit = rig::root(player,style);
+            fit.position.z = style.axes[2]/100.f;
+            if (style.bone == 0x384D || style.bone == 0x384C) fit = rig::spine(style);
+            if (place(index,fit)) {
+                activeBone = style.bone;
+                return true;
+            }
+        }
     }
-    if (!ownsObject() || !place(0)) {
+    if (!ownsObject() || !place(0,rig::root(player,style))) {
         logLine("[Daypack] Backpack attachment failed");
         remove();
         return false;

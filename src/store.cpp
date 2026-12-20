@@ -14,13 +14,24 @@ Style readStyle(const wchar_t* file) {
     };
     const int model = read(L"Model", style.model);
     if (model >= 1 && model <= 3) style.choose(model);
-    style.animation = static_cast<Animation>(std::clamp(read(L"Animations", 2), 0, 2));
+    style.animation = static_cast<Animation>(std::clamp(read(L"Animations", 2), 0, 3));
+    style.straps = static_cast<Straps>(std::clamp(read(L"Straps", 0), 0, 2));
     style.bone = std::clamp(read(L"Bone", style.bone), 0, 65535);
     for (size_t i = 0; i < style.axes.size(); ++i)
         style.axes[i] = std::clamp(read(axisKeys[i], style.axes[i]), -Style::limit(i), Style::limit(i));
-    if (style.rucksack() && style.bone == Style::automatic && style.axes == Style::casual &&
-        read(L"FitVersion", 1) == 1)
-        style.axes = Style::shoulder; // Unadjusted 0.1.4 preset.
+    const int version = read(L"FitVersion", 1);
+    if (style.bone == 24818 && style.rucksack()) {
+        style.bone = 0;
+        if (version == 1) {
+            // Unspecified axes in the original sample INI used the casual defaults.
+            auto legacy = Style::casual;
+            for (size_t i = 0; i < legacy.size(); ++i)
+                legacy[i] = read(axisKeys[i],legacy[i]);
+            if (legacy == Style::casual) style.axes = Style::shoulder;
+        }
+    }
+    if (version < 3 && style.rucksack() && !style.bone &&
+        style.axes == Style::Axes{0,-12,0,0,0,0}) style.axes[5] = 1;
     return style;
 }
 
@@ -82,7 +93,8 @@ bool Store::saveStyle(const Style& style) const {
         return WritePrivateProfileStringW(L"Daypack", key, std::to_wstring(value).c_str(), tmp) != FALSE;
     };
     bool ok = attrs == INVALID_FILE_ATTRIBUTES || CopyFileW(ini.c_str(), tmp, FALSE);
-    ok = ok && write(L"FitVersion", 2) && write(L"Model", style.model) && write(L"Bone", style.bone) &&
+    ok = ok && write(L"FitVersion", 3) && write(L"Model", style.model) && write(L"Bone", style.bone) &&
+         write(L"Straps", static_cast<int>(style.straps)) &&
          write(L"Animations", static_cast<int>(style.animation));
     for (size_t i = 0; ok && i < style.axes.size(); ++i) ok = write(axisKeys[i], style.axes[i]);
     if (ok && readStyle(tmp) == style &&
