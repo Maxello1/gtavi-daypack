@@ -59,10 +59,15 @@ void Layer::update(const Player& player, Straps mode, uint64_t now) {
     if (!item || now < checkAt || state == State::blocked || state == State::failed) return;
     Slot cur{};
     if (!nativeExists(equip) || !nativeExists(takeOff) || !read(target,cur)) {
+        if (ours && ++missedReads <= 2) {
+            checkAt = now + 800;
+            return;
+        }
         state = State::failed;
         logLine("[Daypack] Outfit read unavailable. Keeping the prop alone");
         return;
     }
+    missedReads = 0;
     const auto confirm = [&](const Slot& candidate) {
         if (candidate.item == wanted && candidate.record && !candidate.another && (!ours || ours == candidate.record)) {
             if (!ours) logLine("[Daypack] Outfit straps confirmed");
@@ -76,6 +81,18 @@ void Layer::update(const Player& player, Straps mode, uint64_t now) {
     if (submitted) {
         if (!confirm(cur) && (ours || cur.item || cur.another || now-since >= 1000)) {
             submitted = false;
+            if (ours && !cur.item && !cur.another && now >= retryAfter) {
+                // Changing clothes can clear the accessory. Wait for the
+                // outfit to settle, then run all empty-slot checks again.
+                // A second immediate removal means this outfit rejects it.
+                ours = 0;
+                key = {};
+                state = State::loading;
+                since = checkAt = now + 1500;
+                retryAfter = now + 10000;
+                logLine("[Daypack] Outfit cleared the straps. Waiting for the new outfit");
+                return;
+            }
             state = cur.item || cur.another ? State::blocked : State::failed;
             logLine("[Daypack] Outfit straps changed or unavailable. Keeping the prop alone");
         }

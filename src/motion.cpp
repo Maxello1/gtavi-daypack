@@ -96,7 +96,7 @@ void Motion::finish(const Player& player, Wearable& bag, const Style& style) {
 }
 
 void Motion::begin(const Player& player, Wearable& bag, const Style& style, uint64_t now) {
-    if (active() || style.animation == Animation::off || !style.rucksack() ||
+    if (active() || bag.checkingFit() || style.animation == Animation::off || !style.rucksack() ||
         !bag.matches(style) || !bag.attached(player) || busy(player)) return;
     if (style.animation == Animation::hand && !bag.hasGripSocket()) {
         logLine("[Daypack] Hand socket unavailable. Keeping fitted pack");

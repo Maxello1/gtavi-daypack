@@ -79,7 +79,7 @@ BOOL WINAPI DllMain(HMODULE module, DWORD reason, LPVOID) {
 }
 
 #define DP_ID "gtavi-daypack"
-#define DP_VERSION "0.1.7"
+#define DP_VERSION "0.1.8"
 KEROSENE_ADDON_MANIFEST(DP_ID, "Daypack", DP_VERSION, 3);
 
 extern "C" {

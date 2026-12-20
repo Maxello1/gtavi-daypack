@@ -6,8 +6,8 @@
 
 namespace dp::rig {
 
-// The native takes Z-X-Y Euler angles (rotation order 2). Work in the
-// character's right, forward and up axes until the final bone conversion.
+// Mission measurements are expressed in Z-X-Y. The attaching native's
+// final integer is not documented as a rotation order on this build.
 constexpr float radians = 0.01745329252f;
 inline Vector3 add(Vector3 a, Vector3 b) { return {a.x+b.x, a.y+b.y, a.z+b.z}; }
 inline Vector3 sub(Vector3 a, Vector3 b) { return {a.x-b.x, a.y-b.y, a.z-b.z}; }
@@ -29,6 +29,22 @@ inline Frame rotation(Vector3 a) {
     const float sz = std::sin(a.z*radians), cz = std::cos(a.z*radians);
     return {{cz*cy-sz*sx*sy, sz*cy+cz*sx*sy, -cx*sy},
             {-sz*cx, cz*cx, sx}, {cz*sy+sz*sx*cy, sz*sy-cz*sx*cy, cx*cy}};
+}
+
+// Different Euler conventions can put the same pivot in the right place
+// while reversing both straps. Encode the same target basis each time.
+inline Vector3 attachmentAngles(Vector3 wanted, MountOrder order) {
+    if (order == MountOrder::zxy) return wanted;
+    const auto f = rotation(wanted);
+    if (order == MountOrder::yxz) {
+        const Frame inverse{{f.right.x,f.forward.x,f.up.x},
+                            {f.right.y,f.forward.y,f.up.y},
+                            {f.right.z,f.forward.z,f.up.z}};
+        return scale(inverse.angles(),-1.f);
+    }
+    return {std::atan2(-f.up.y,f.up.z)/radians,
+            std::asin(std::clamp(f.up.x,-1.f,1.f))/radians,
+            std::atan2(-f.forward.x,f.right.x)/radians};
 }
 
 // Root is a manual alternative. If the measured mount is unavailable,

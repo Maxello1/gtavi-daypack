@@ -1,6 +1,7 @@
 #include "game.hpp"
 #include "nativecaller.h"
 #include "shoulders.hpp"
+#include <cstdio>
 
 namespace dp {
 
@@ -19,6 +20,47 @@ constexpr int handTag = 0x934D; // PH_L_Hand, the prop socket, distinct from SKE
 bool closeEnough(Vector3 a, Vector3 b, float radius) {
     const auto delta = rig::sub(a,b);
     return rig::dot(delta,delta) < radius*radius;
+}
+
+// Compare the visible prop axes against the measured spine-local pose.
+// Subtract each origin before comparing directions so movement between
+// the physics and skeleton updates cannot turn into an angle correction.
+struct Placement {
+    float gap{}, forward{}, up{}, outward{}, upright{};
+    // The target is a rigid attachment. A 4 degree error in the stock
+    // pose can hide an axis mix-up that becomes large with custom trims.
+    bool good() const {
+        return gap < .075f && forward > .999f && up > .999f && outward > .35f && upright > .55f;
+    }
+};
+
+Placement placement(Ped ped, Object pack, const Style& style) {
+    using namespace rig;
+    const auto fit = spine(style);
+    const auto bone = [&](Vector3 v) { return vh::invoke<Vector3>(joint,ped,Style::topSpine,v); };
+    const auto prop = [&](Vector3 v) { return vh::invoke<Vector3>(worldPoint,pack,v); };
+    const auto expected = bone(fit.position), actual = prop({});
+    const auto d = sub(actual,expected);
+    const auto frame = rotation(fit.angles);
+    const auto body = [&](Vector3 v) { return vh::invoke<Vector3>(worldPoint,ped,v); };
+    const auto origin = body({});
+    Placement result{};
+    result.gap = std::sqrt(dot(d,d));
+    const bool stock = !style.axes[3] && !style.axes[4] && !style.axes[5];
+    const auto agreement = [&](Vector3 axis, float sign, float& bodyDot) {
+        const auto p = scale(axis,.25f);
+        const auto x = scale(sub(bone(add(fit.position,frame.world(p))),expected),4.f);
+        const auto y = scale(sub(prop(p),actual),4.f);
+        // Check the pack against the character too. The untrimmed pack
+        // extends down the back and its front pocket faces behind the ped.
+        bodyDot = stock ? sign*dot(scale(sub(body(p),origin),4.f),y) : 1.f;
+        const float xx = dot(x,x), yy = dot(y,y);
+        if (!(xx>.64f && xx<1.44f && yy>.64f && yy<1.44f)) return -2.f;
+        return dot(x,y)/std::sqrt(xx*yy);
+    };
+    result.forward = agreement({0,1,0},-1.f,result.outward);
+    result.up = agreement({0,0,1},1.f,result.upright);
+    return result;
 }
 }
 
@@ -50,6 +92,9 @@ void Wearable::remove() {
     model = 0;
     activeBone = 0;
     moving = false;
+    order = MountOrder::zxy;
+    checking = useRoot = false;
+    probes = 0;
 }
 
 bool Wearable::animating(const Player& player) const {
@@ -172,7 +217,14 @@ bool Wearable::restore(const Player& player, const Style& style) {
 bool Wearable::update(const Player& player, Style style) {
     // Keep an immutable fit across spawnObject, which can yield to menu callbacks.
     // A transform change needs no streaming and never creates another object.
-    if (matches(style) && attached(player)) return restore(player, style);
+    if (matches(style) && attached(player)) {
+        checking = useRoot = false;
+        probes = 0;
+        if (style.rucksack() && style.bone == Style::topSpine)
+            vh::invoke<void>(visible,object,FALSE);
+        if (!restore(player,style)) return false;
+        return checkPlacement(player,style,true);
+    }
     remove();
     for (auto id : {exists, modelOf, coords, boneIndex, visible, collision, attach, attachedTo, detach, erase})
         if (!nativeExists(id)) { logLine("[Daypack] Missing backpack object native"); return false; }
@@ -197,9 +249,46 @@ bool Wearable::update(const Player& player, Style style) {
     Player now{};
     if (inspect(now) || !(player == now)) { remove(); return false; }
     if (!attachTo(player, style)) return false;
-    vh::invoke<void>(visible, object, TRUE);
+    if (!checkPlacement(player,style,true)) return false;
     logLine(activeBone > 0 ? "[Daypack] Backpack attached to bone" :
             style.rucksack() ? "[Daypack] Rucksack attached to stable root" : "[Daypack] Backpack attached to root");
+    return true;
+}
+
+bool Wearable::confirmFit(const Player& player, const Style& style) {
+    if (!checking) return true;
+    if (!attached(player) || !matches(style)) { remove(); return false; }
+    return checkPlacement(player,style,false);
+}
+
+bool Wearable::checkPlacement(const Player& player, const Style& style, bool first) {
+    checking = false;
+    if (style.rucksack() && activeBone == Style::topSpine) {
+        const auto result = placement(target,object,style);
+        if (first && !result.good()) {
+            // Some hosts defer the attachment transform until the next tick.
+            checking = true;
+            return true;
+        }
+        char line[156]{};
+        const char* name = order == MountOrder::zxy ? "ZXY" : order == MountOrder::yxz ? "YXZ" : "XYZ";
+        std::snprintf(line,sizeof line,"[Daypack] Spine fit %s gap=%.1f cm forward=%.3f up=%.3f outward=%.3f upright=%.3f %s",
+                      name,result.gap*100.f,result.forward,result.up,result.outward,result.upright,
+                      result.good() ? "verified" : "rejected");
+        logLine(line);
+        if (!result.good()) {
+            // At most three encodings per update. The pack stays hidden
+            // until an actual measurement passes or Root takes over.
+            useRoot = ++probes >= 3;
+            if (!useRoot)
+                order = order == MountOrder::zxy ? MountOrder::yxz :
+                        order == MountOrder::yxz ? MountOrder::xyz : MountOrder::zxy;
+            if (!restore(player,style)) return false;
+            if (activeBone == Style::topSpine) { checking = true; return true; }
+            logLine("[Daypack] Spine orientation unavailable. Restored root fit");
+        }
+    }
+    vh::invoke<void>(visible,object,TRUE);
     return true;
 }
 
@@ -208,13 +297,15 @@ bool Wearable::attachTo(const Player& player, const Style& style) {
         vh::invoke<void>(attach, object, target, index, fit.position, fit.angles, FALSE, FALSE, FALSE, FALSE, 2);
         return attached(player);
     };
-    if (style.bone) {
+    const bool measured = style.rucksack() && style.bone == Style::topSpine;
+    if (style.bone && !(measured && (useRoot || !nativeExists(joint) || !nativeExists(worldPoint)))) {
         const int index = vh::invoke<int>(boneIndex,target,style.bone);
         if (index > 0 && index < 65535) {
             auto fit = rig::root(player,style);
             fit.position.z = style.axes[2]/100.f;
             if (style.bone == Style::topSpine || style.bone == 0x384D || style.bone == 0x384C)
                 fit = rig::spine(style);
+            if (measured) fit.angles = rig::attachmentAngles(fit.angles,order);
             if (place(index,fit)) {
                 activeBone = style.bone;
                 return true;

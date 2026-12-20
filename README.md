@@ -6,7 +6,7 @@
 
 **[Download Daypack v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
 
-**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.7 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
+**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.8 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
 
 > **Experimental alpha for testing.** Use a spare save. Back up the story save and `mods/Daypack/` together. Restoring one without the other can lose or duplicate supplies.
 
@@ -91,9 +91,9 @@ Backpacks A and B stay on the back in every mode. There is no separate rummaging
 Stand on foot and open **Kerosene → Addons → Daypack → Backpack fit**. If **Preview** says **Hidden**, go back one page and choose **Show / hide backpack**.
 
 - Pick **Backpack A**, **Backpack B** or **Rucksack**. Pause briefly on each model to let it load. Each model keeps its own position, angles and attachment during this session.
-- **Top spine** follows shoulder movement. Its rucksack placement is based on Jason’s bag in Dealer’s Choice. **Upper spine** and **Mid spine** are lower mounts. **Root** has a fixed height. **Root fallback** means the selected bone was unavailable.
+- **Top spine** follows shoulder movement. On the rucksack, Daypack checks the bag’s actual position, facing and top edge before showing it. The preset uses Jason’s placement in Dealer’s Choice. **Upper spine** and **Mid spine** are lower mounts. **Root** has a fixed height. **Root fallback** means the selected bone was unavailable or the top spine check failed. With the default fit this uses a fixed height and −1° yaw.
 - The top spine preset starts at **Right 0, Forward −13, Up 0 cm** with zero rotation adjustments. Increase Forward by 1 cm if the bag floats behind the shirt. Decrease it by 1 cm if the bag sinks into the shirt. Switching from this preset to **Root** gives **Forward −12 cm** and **Yaw −1°**.
-- **Straps → Dealer’s Choice** uses the strap item observed on Jason and a matching preset for Lucia. Both need in-game testing. **Outfit WS05** and **Outfit regular** are alternatives. Choose **On bag** to leave clothing alone. The prop’s built-in loops may still overlap the straps.
+- **Straps → Dealer’s Choice** uses the strap item observed on Jason and a matching preset for Lucia. If changing clothes removes Daypack’s straps, it waits 1.5 seconds and tries again only if the slot stays empty. **Outfit WS05** and **Outfit regular** are alternatives. Choose **On bag** to leave clothing alone. The prop’s built-in loops may still overlap the straps.
 - An asterisk marks unsaved changes. **Save fit** writes the current model, placement, straps and animation mode to `mods/Daypack.ini` for both characters. **Revert** restores the last saved appearance. **Reset fit** resets placement on the selected model. Choose **Save fit** to keep a reset.
 
 ## Settings
@@ -126,7 +126,7 @@ v0.1.1 fixes the “Story inventory unavailable” error with Jason. An in-game 
 3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
 4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
 5. Try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
-6. On v0.1.7, try **Dealer’s Choice fit** from the side. Switch between A, B and Rucksack. Check for a single pack, both shoulder straps, hand contact and a clean return. Close early and try a real stash pickup during the return.
+6. On v0.1.8, try **Dealer’s Choice fit** from the side. Switch between A, B and Rucksack. Check the rear and side views. The pack should hang down, with the front pocket facing away from the back. Check both straps again after changing shirts, then test hand contact and the return. Close early and try a real stash pickup during the return.
 
 Please include your game layer, ViceHook and Kerosene versions, character, item, steps and expected versus actual counts in a [bug report](https://github.com/Maxello1/gtavi-daypack/issues/new). For fit issues, attach a side view and your outfit and model settings. For transfer errors, include just the relevant `[Daypack]` lines from `mods/ViceHook.log`.
 

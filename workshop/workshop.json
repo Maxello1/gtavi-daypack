@@ -3,7 +3,7 @@
   "type": "addon",
   "name": "Daypack",
   "author": "Maxello1",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "category": "Player",
   "api": 3,
   "min_kerosene": "0.13.5",
@@ -12,7 +12,7 @@
   ],
   "summary": "Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slot backpack with a trunk-style menu. Experimental alpha for GTA VI story mode.",
   "description": "Stand still on foot and press F10 or View + D-pad Up to open storage immediately. Switch between Pack and Take Out to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The backpack hides while you carry a stash bag and waits for both bag slots to clear before coming back.\n\nIn Kerosene, open Addons > Daypack > Backpack fit and select Dealer's Choice fit. The rucksack follows the top of the spine and uses temporary outfit straps. Hand carry lets the left hand take the pack when the reach lines up. Select Save fit to keep your changes. The fit, hand contact and timing still need in-game testing.\n\nExperimental alpha for game build 1.0.2.1. Use a spare save and back up your story save and mods/Daypack/ together. Loading only an older story save can duplicate or lose supplies.",
-  "changelog": "Adds a preset based on Jason's rucksack in Dealer's Choice, a matching strap option for Lucia and a hand attachment for the carry animation. Both stash slots remain free.",
+  "changelog": "Checks the rucksack’s position and orientation against the top spine before showing it. Falls back to Root with the default −1° yaw if needed. Retries missing straps after an outfit change when the slot stays empty.",
   "tags": [
     "backpack",
     "inventory",

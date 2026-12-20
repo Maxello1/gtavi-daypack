@@ -53,7 +53,7 @@ const char* Menu::fitStatus() const {
     if (!visible) return "Hidden";
     if (fitFailed) return "Unavailable";
     if (!stable.ped.valid()) return "Paused";
-    if (fitDirty) return "Updating";
+    if (fitDirty || bag.checkingFit()) return "Updating";
     if (bag.rootFallback()) return bag.status();
     if (const auto label = straps.status()) return label;
     return bag.status();
@@ -238,7 +238,7 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         return;
     }
 
-    if (opened || motion.active() || request || now >= nextCheck) {
+    if (opened || motion.active() || request || bag.checkingFit() || now >= nextCheck) {
         Player player{};
         const char* reason = inspect(player);
         if (reason) {
@@ -256,6 +256,11 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         nextCheck = now + (visible ? 100 : 400);
         const bool clear = now >= clearSince + 1500;
         if (otherMenu && motion.active()) motion.finish(player, bag, config.style);
+        const bool finishingFit = visible && !fitDirty && bag.checkingFit();
+        if (finishingFit && !bag.confirmFit(player,config.style)) {
+            fitFailed = true;
+            nextSpawn = now + 10000;
+        }
         if (opened && ((keys & close) || request)) {
             opened = waiting = false;
             message.clear();
@@ -278,6 +283,8 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
                 if (inspect(after) || !(after == player)) { suspend(); return; }
             }
         }
+        if (finishingFit && opened && !bag.checkingFit() && !fitFailed && !motion.active())
+            motion.begin(player,bag,config.style,now);
         if (request) {
             opening = !clear;
             if (!clear) say("Checking bag slots...", now);
@@ -297,9 +304,9 @@ void Menu::frame(uint64_t now, unsigned keys, bool otherMenu) {
         // Outfit pieces are worn only while the pack sits on the back.
         // Make all wardrobe calls on the script thread, never the fit editor.
         if (config.style.straps != Straps::builtIn && visible && clear && motion.onBack() &&
-            !fitDirty && !fitFailed && bag.attached(player))
-            straps.update(player,config.style.straps,now);
-        else straps.clear();
+            !fitDirty && !fitFailed && bag.attached(player)) {
+            if (!bag.checkingFit()) straps.update(player,config.style.straps,now);
+        } else straps.clear();
     }
 
     if (opened) {

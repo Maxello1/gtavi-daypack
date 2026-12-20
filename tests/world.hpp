@@ -33,6 +33,10 @@ struct World {
     uint32_t strapID{};
     uintptr_t strapRecord{};
     uint32_t requestedBone{}, attachedBone{};
+    uint32_t attachedTag{};
+    MountOrder nativeOrder{};
+    bool inverted{}, delayed{}, shown{};
+    int placementReads{};
     Vector3 offset{}, rotation{};
     Mount socketPose{{0,-.13f,.465f},{10,0,180}};
     Mount handPose{socketPose};
@@ -47,6 +51,28 @@ struct World {
 };
 inline World world;
 inline uint32_t serial{};
+
+// Simulate actual bone and object coordinate queries, independently of
+// the add-on's Euler conversion. A different host order reverses the bag
+// but keeps the same pivot and attached=true.
+inline Vector3 spinePoint(const World& w, Vector3 v) {
+    using namespace dp::rig;
+    const auto fixed = rotation({0,-90,-176});
+    const auto delta = sub(v,{.155f,-.13f,0});
+    const Vector3 local{dot(delta,fixed.right),dot(delta,fixed.forward),dot(delta,fixed.up)};
+    return add(w.socketPose.position,rotation(w.socketPose.angles).world(local));
+}
+
+inline Vector3 propPoint(const World& w, Vector3 v) {
+    const auto x = dp::rig::rotation({w.rotation.x,0,0});
+    const auto y = dp::rig::rotation({0,w.rotation.y,0});
+    const auto z = dp::rig::rotation({0,0,w.rotation.z});
+    if (w.inverted) v = {-v.x,v.y,-v.z};
+    if (w.nativeOrder == MountOrder::yxz) v = y.world(x.world(z.world(v)));
+    else if (w.nativeOrder == MountOrder::xyz) v = x.world(y.world(z.world(v)));
+    else v = z.world(x.world(y.world(v)));
+    return spinePoint(w,dp::rig::add(w.offset,v));
+}
 
 inline void reset() {
     world = {};
@@ -229,9 +255,14 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         const bool hand = joint ? a[2] == 0x934D : w.attachedBone == 163;
         const auto& pose = hand ? w.handPose : w.socketPose;
         Vector3 axis{};
-        if ((!joint || hand) && !w.badFrame)
+        if (!(hand && w.badFrame))
             std::memcpy(&axis,a+(joint ? 3 : 2),sizeof axis);
-        const auto point = rig::add(pose.position,rig::rotation(pose.angles).world(axis));
+        auto point = rig::add(pose.position,rig::rotation(pose.angles).world(axis));
+        if (joint && a[2] == Style::topSpine) point = spinePoint(w,axis);
+        if (!joint && w.attachedTag == Style::topSpine) {
+            ++w.placementReads;
+            point = w.delayed ? Vector3{} : propPoint(w,axis);
+        }
         std::memcpy(ret,&point,sizeof point);
         break;
     }
@@ -279,11 +310,13 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
     case 0x6DEF2C9A2589560C: ret[0] = a[0]==99 ? w.carriedModel : w.stale ? 77 : w.model; break;
     case 0x37B27ED0E86B4B03: case 0xF6BAC47309907DF6:
         assert(a[0] == prop.a && a[1] == prop.b && !w.stale);
+        if (id == 0x37B27ED0E86B4B03) w.shown = a[2]!=0;
         break;
     case 0x54F86920946442C7:
         assert(!w.bags && a[0] == prop.a && a[1] == prop.b && a[2] == me.a && a[3] == me.b);
         assert(n == 14 && !a[11] && !w.frozen);
         w.attachedBone = static_cast<uint32_t>(a[4]);
+        w.attachedTag = w.attachedBone ? w.requestedBone : 0;
         std::memcpy(&w.offset, &a[5], sizeof(Vector3));
         std::memcpy(&w.rotation, &a[7], sizeof(Vector3));
         ++w.attaches;

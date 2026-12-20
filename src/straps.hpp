@@ -25,7 +25,8 @@ class Layer {
     Piece key{};
     uintptr_t ours{};
     uint32_t wanted{};
-    uint64_t since{}, checkAt{};
+    uint64_t since{}, checkAt{}, retryAfter{};
+    unsigned missedReads{};
     bool submitted{};
 public:
     void clear();

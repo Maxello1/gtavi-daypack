@@ -66,16 +66,22 @@ struct Mount {
     Vector3 position{}, angles{};
 };
 
+enum class MountOrder { zxy, yxz, xyz };
+
 class Wearable {
     Object object{};
     uint64_t model{};
     Ped target{};
     int activeBone{};
     bool moving{};
+    MountOrder order{};
+    bool checking{}, useRoot{};
+    int probes{};
     float heading{};
     Mount lastWorld{};
     bool ownsObject() const;
     bool attachTo(const Player& player, const Style& style);
+    bool checkPlacement(const Player& player, const Style& style, bool first);
 public:
     bool attached(const Player& player) const;
     bool animating(const Player& player) const;
@@ -83,6 +89,8 @@ public:
     const char* status() const;
     Object verifiedObject() const { return ownsObject() ? object : Object{}; }
     bool rootFallback() const { return activeBone < 0; }
+    bool checkingFit() const { return checking; }
+    bool confirmFit(const Player& player, const Style& style);
     bool hasGripSocket() const;
     bool gripReady(float& closest) const;
     bool grip();
