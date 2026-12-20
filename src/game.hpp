@@ -31,10 +31,19 @@ enum class Animation { off, bag, full };
 struct Style {
     int model{3}; // The player rucksack has a matching set of carry clips.
     Animation animation{Animation::full};
-    int bone{24818};
-    std::array<int, 6> axes{0, -18, 2, 0, 0, 0}; // Right, forward, up (cm), pitch, roll, yaw (degrees)
+    static constexpr int automatic = 24818; // Legacy preset, retained for A and B.
+    int bone{automatic};
+    using Axes = std::array<int, 6>;
+    static constexpr Axes casual{0, -18, 2, 0, 0, 0};
+    static constexpr Axes shoulder{0, -12, 0, 0, 0, 0};
+    Axes axes{shoulder}; // Right, forward, up (cm), pitch, roll, yaw (degrees)
     static constexpr int limit(size_t i) { return i < 3 ? 100 : 360; }
     bool rucksack() const { return model == 3; }
+    void choose(int choice) {
+        const bool standard = axes == (rucksack() ? shoulder : casual);
+        model = choice;
+        if (standard) axes = rucksack() ? shoulder : casual;
+    }
     uint64_t modelKey() const {
         switch (model) {
         case 2: return 0xDD8AE069395A9438ull;
@@ -47,11 +56,16 @@ struct Style {
     }
 };
 
+struct Mount {
+    Vector3 position{}, angles{};
+};
+
 class Wearable {
     Object object{};
     uint64_t model{};
     Ped target{};
     int activeBone{};
+    bool measured{};
     bool ownsObject() const;
     bool attachTo(const Player& player, const Style& style);
 public:
@@ -59,7 +73,8 @@ public:
     bool matches(const Style& style) const { return model == style.modelKey(); }
     const char* status() const;
     Object verifiedObject() const { return ownsObject() ? object : Object{}; }
-    bool alignForPlayback(const Player& player);
+    bool alignForPlayback(const Player& player, const Style& style, Mount& worn);
+    bool move(const Mount& pose);
     bool restore(const Player& player, const Style& style);
     void remove();
     bool update(const Player& player, Style style);

@@ -25,6 +25,8 @@ struct World {
          badChild{}, refuse{}, noRoute{}, noCarrier{}, wrongSlot{}, moving{}, unknown{}, failedSpend{};
     uint64_t model{};
     int boneIndex{17};
+    bool missingShoulder{}, flatSocket{}, leaning{};
+    int boneReads{};
     uint32_t requestedBone{}, attachedBone{};
     Vector3 offset{}, rotation{};
     int streams{}, releases{}, plays{}, stops{};
@@ -203,6 +205,35 @@ inline uint64_t* dispatch(uint64_t id, const uint64_t* a, unsigned n) {
         }
         break;
     }
+    case 0xBF1794B1E83F8039: {
+        assert(n == 5 && a[0] == me.a && a[1] == me.b);
+        ++w.boneReads;
+        Vector3 input{}, pos{};
+        std::memcpy(&input, &a[3], sizeof input);
+        const bool isLucia = w.owner.actor == lucia;
+        const float h = isLucia ? .43f : .48f;
+        const float width = isLucia ? .16f : .19f;
+        switch (a[2]) {
+        case 0x93F1: if (!w.missingShoulder) pos = {-width, 0, h}; break;
+        case 0xB3F1: pos = {width, 0, h}; break;
+        case 0x384C: case 0x384D: case 0x384E:
+            // Local +X points down the spine, local +Z toward the right.
+            if (w.flatSocket) input = {};
+            pos = {input.z, input.y, h - (a[2] == 0x384C ? .21f : .09f) - input.x};
+            break;
+        default: assert(false);
+        }
+        if (w.leaning) {
+            // Pitch the whole rig about its hips. The local attachment
+            // should be identical to its upright fit.
+            const float y = pos.y * .96f + pos.z * .28f;
+            pos.z = pos.z * .96f - pos.y * .28f;
+            pos.y = y;
+        }
+        std::memcpy(ret,&pos,sizeof pos);
+        break;
+    }
+    case 0xD3651963B68394E5: assert(n == 4); ret[0] = a[2]; ret[1] = a[3]; break;
     case 0x6C660BB25792A0F9: break;
     case 0x41A551CEC0BD72F7:
         w.requestedBone = static_cast<uint32_t>(a[2]);

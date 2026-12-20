@@ -58,6 +58,17 @@ bool busy(const Player& player) {
 bool isPlaying(Entity entity, uint32_t dict, uint32_t name) {
     return vh::invoke<bool>(playing, entity, dict, name, 3);
 }
+
+float ease(float t, float start, float end) {
+    const float x = std::clamp((t-start)/(end-start), 0.f, 1.f);
+    return x*x*(3.f-2.f*x);
+}
+
+float mix(float a, float b, float weight) { return a + (b-a)*weight; }
+
+bool closeEnough(Vector3 a, Vector3 b, float epsilon) {
+    return std::abs(a.x-b.x) < epsilon && std::abs(a.y-b.y) < epsilon && std::abs(a.z-b.z) < epsilon;
+}
 } // namespace
 
 void Motion::stopPair(const Wearable& bag) {
@@ -124,6 +135,49 @@ bool Motion::startPair(Stage next, uint64_t now, uint32_t gameTime) {
     return true;
 }
 
+bool Motion::position(Wearable& bag, uint32_t elapsed) {
+    // An attached prop does not inherit the carry clip's mover. Its pivot
+    // is at the top of the pack. Turn the long side forward under the arm,
+    // keeping the pivot behind the elbow and clear of the player's back.
+    const float t = elapsed * .001f;
+    const auto& p = worn.position;
+    const auto& a = worn.angles;
+    const float size = std::clamp(p.z/.465f, .90f, 1.08f);
+    const Mount tuck{{-.222f*size, -.14f, .155f*size}, {0.f, -98.f, 83.f}};
+    const auto& q = tuck.position;
+    const auto& b = tuck.angles;
+    Mount next = tuck;
+    if (stage == Stage::opening && t < 2.f) {
+        // Most of the 4.6 s clip is already under the arm. Clear the
+        // shoulder before rolling the bag, then settle into the grip.
+        const float reach = ease(t,.2f,.8f) * (1.f-ease(t,1.f,1.45f));
+        const float swing = ease(t,.50f,1.07f) * (1.f-ease(t,1.12f,1.56f));
+        const float down = ease(t,.88f,1.37f);
+        const float turn = ease(t,.62f,1.24f);
+        const float dip = down * (1.f-ease(t,1.38f,1.92f));
+        next.position = {mix(p.x,q.x,ease(t,.32f,1.08f))-.058f*swing,
+                         mix(p.y,q.y,down)-.055f*reach-.068f*swing,
+                         mix(p.z,q.z,down)-.060f*reach-.052f*dip};
+        next.angles = {mix(a.x,b.x,down)-20.f*reach, mix(a.y,b.y,ease(t,.73f,1.22f)),
+                       mix(a.z,b.z,turn)-10.f*reach};
+    } else if (stage == Stage::returning) {
+        const float lift = ease(t,.31f,.90f);
+        const float swing = ease(t,.09f,.52f) * (1.f-ease(t,.52f,.89f));
+        const float over = ease(t,.64f,.94f) * (1.f-ease(t,1.04f,1.46f));
+        next.position = {mix(q.x,p.x,ease(t,.21f,.66f))-.042f*over,
+                         mix(q.y,p.y,lift)-.10f*swing,
+                         mix(q.z,p.z,lift)+.09f*over};
+        next.angles = {mix(b.x,a.x,lift)-14.f*swing+6.f*over,
+                       mix(b.y,a.y,ease(t,.16f,.86f)),
+                       mix(b.z,a.z,ease(t,.27f,.71f))-16.f*over};
+    }
+    // No repeated native mounts during the looping hold, paused frames or
+    // the still portion of either clip.
+    if (closeEnough(current.position,next.position,.001f) && closeEnough(current.angles,next.angles,.25f)) return true;
+    current = next;
+    return bag.move(next);
+}
+
 void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint64_t now, bool open) {
     if (!active()) return;
     if (actor != player.ped || prop != bag.verifiedObject() || !bag.attached(player) || busy(player)) {
@@ -143,14 +197,19 @@ void Motion::tick(const Player& player, Wearable& bag, const Style& style, uint6
             return;
         }
         aligned = true;
-        if (!bag.alignForPlayback(player) || !startPair(Stage::opening, now, clock))
+        if (!bag.alignForPlayback(player, style, worn) || !startPair(Stage::opening, now, clock))
             finish(player, bag, style);
+        else current = worn;
         return;
     }
 
     const auto& c = pairs[static_cast<int>(stage)];
     const uint32_t elapsed = clock - clipStart;
     const uint32_t end = c.loop ? c.ms * 11 : c.ms;
+    if (!position(bag, elapsed)) {
+        finish(player, bag, style);
+        return;
+    }
     if (now >= checkAt && elapsed < end - 180) {
         checkAt = now + 250;
         const bool propPlaying = isPlaying(prop, c.dict, c.bag);

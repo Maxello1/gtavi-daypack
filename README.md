@@ -6,7 +6,7 @@
 
 **[Download Daypack v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
 
-**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.4 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
+**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.5 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
 
 > **Experimental alpha for testing.** Use a spare save. Back up the story save and `mods/Daypack/` together. Restoring one without the other can lose or duplicate supplies.
 
@@ -72,8 +72,8 @@ After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also
 
 ## Animations
 
-1. Choose **Kerosene → Addons → Daypack → Backpack fit → Model → Rucksack** and set **Animations** to **Character + bag**. Choose **Save fit**. These are the defaults without an INI. Backpacks A and B keep their static fit because their animation tracks differ from the rucksack's.
-2. Stand still on foot with the pack visible. Press **F10**. The inventory is ready immediately. The rucksack should move from the back to the left arm over **4.6 seconds**. Browse or switch tabs while it is held there. No inventory action is needed to test this.
+1. Choose **Kerosene → Addons → Daypack → Backpack fit → Model → Rucksack** and set **Animations** to **Character + bag**. Choose **Reset fit** and **Save fit** to start with shoulder alignment. These are the defaults without an INI. Backpacks A and B keep their static fit because their animation tracks differ from the rucksack's.
+2. Stand still on foot with the pack visible. Press **F10**. The inventory is ready immediately. The **4.6-second** opening starts with the pack on the shoulders and settles it under the left arm. Browse or switch tabs while it is held there. No inventory action is needed to test this.
 3. Close the menu and stay still for **3.3 seconds** to watch the two-handed return. If you close early, controls return immediately and the opening motion can finish before the return starts. Moving away interrupts playback.
 
 | Mode | Daypack.ini | What moves |
@@ -82,16 +82,16 @@ After both bags are gone, Daypack waits for 1.5 seconds of clear checks. It also
 | Bag only | `Animations=1` | Only the rucksack track plays. Use this to test the prop. |
 | Off | `Animations=0` | The pack stays on the back. Storage works as usual. |
 
-The clips show carrying the bag under one arm. The crossed-arm idle, automatic pocket reach and scripted rotation from 0.1.3 have been removed. The fit editor controls the resting position. Actual hand and strap alignment during playback still need in-game testing. [Clip details and testing notes](https://github.com/Maxello1/gtavi-daypack/blob/main/docs/animations.md)
+Auto fit uses the shoulder positions on the current character. During playback Daypack moves the pack pivot behind the left elbow and turns the long side forward. The game plays the paired character and bag clips. There is no separate rummaging gesture. Clothing, hand contact and strap placement still need in-game testing. [Clip details and testing notes](https://github.com/Maxello1/gtavi-daypack/blob/main/docs/animations.md)
 
 ## Backpack fit
 
 Stand on foot with both stash bags put away. Open **Kerosene → Addons → Daypack → Backpack fit**. Leave the menu open to preview changes. If **Preview** says **Hidden**, go back one page and choose **Show / hide backpack**.
 
 1. Pick **Backpack A**, **Backpack B** or **Rucksack**. Pause briefly on a model to load it.
-2. Choose **Original** to keep the old attachment, **Root** for a fixed fit, or try **Upper spine** and **Mid spine** to follow the torso. **Root fallback** means the game could not use the requested bone. An existing custom INI bone is also selectable.
-3. Use **Right**, **Forward** and **Up** in centimetres. For a pack floating behind you on the root, try increasing **Forward** from **−18** to **−14 cm**. Check from the side. Use **Pitch**, **Roll** and **Yaw** in degrees to align the straps. The spine presets include a 90° roll correction. Check your roll if you previously corrected a sideways pack by hand.
-4. An asterisk marks unsaved changes. **Save fit** writes the model, attachment, offsets and angles to `mods/Daypack.ini` for both characters. **Revert** restores the last saved appearance. **Reset fit** previews the original placement with your current model. Save again to keep a reset.
+2. Choose **Auto fit** for the rucksack. **Shoulders** in the preview means Daypack measured both shoulders and attached the pack to the spine. **Shoulders (root)** uses those measurements on a fixed mount. **Root fallback** uses an estimated height. **Upper spine**, **Mid spine**, **Root** and custom INI bones are also available. A and B keep their original placement on Auto fit.
+3. Adjust **Right**, **Forward** and **Up** in centimetres. For the rucksack, start at **0, −12, 0** with all angles at zero. The straps already face inward. If the bag floats behind the shirt, increase **Forward** by 1 cm. If it sinks into the shirt, decrease **Forward** by 1 cm. Check both shoulders from the side.
+4. An asterisk marks unsaved changes. **Save fit** writes the model, attachment, offsets and angles to `mods/Daypack.ini` for both characters. **Revert** restores the last saved appearance. **Reset fit** previews the default placement with your current model. Save again to keep a reset.
 
 Your profile, shortcuts and stored items stay separate. Use the same fit without Kerosene by leaving the INI beside the ASI.
 
@@ -125,7 +125,7 @@ v0.1.1 fixes the “Story inventory unavailable” error with Jason. An in-game 
 3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
 4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
 5. Try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
-6. On v0.1.4, try opening, switching tabs and closing from a side view. No item transfer is needed. Quickly close and reopen, then try a stash pickup while the pack is returning. Check that the normal pose comes back and only one pack is visible.
+6. On v0.1.5, try opening, switching tabs and closing from a side view. No item transfer is needed. Quickly close and reopen, then try a stash pickup while the pack is returning. Check that the normal pose comes back and only one pack is visible.
 
 Please include your game layer, ViceHook and Kerosene versions, character, item, steps and expected versus actual counts in a [bug report](https://github.com/Maxello1/gtavi-daypack/issues/new). For fit issues, attach a side view and your outfit and model settings. For transfer errors, include just the relevant `[Daypack]` lines from `mods/ViceHook.log`.
 

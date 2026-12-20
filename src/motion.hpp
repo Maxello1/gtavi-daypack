@@ -13,6 +13,8 @@ class Motion {
     bool full{}, aligned{}, confirmed{};
     uint64_t since{}, checkAt{};
     uint32_t clipStart{};
+    Mount worn{}, current{};
+    bool position(Wearable& bag, uint32_t elapsed);
     void stopPair(const Wearable& bag);
     bool startPair(Stage next, uint64_t now, uint32_t gameTime);
 public:
