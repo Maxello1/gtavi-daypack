@@ -22,6 +22,8 @@ In 0.1.8 the bag sat upright on Jason and reached his left hand twice. Both spin
 
 Version 0.1.9 converts degrees to radians at the attachment call. The fit editor and saved settings still use degrees. The default Root fallback keeps the orientation seen in the 0.1.8 test. Its previous argument of 179 radians is equivalent to approximately 175.94°.
 
+In the 0.1.9 playtest with Jason, the top spine check passed twice with a measured gap of 0.0 cm and both direction scores at 1.000. The game confirmed the shoulder straps and the handoff to the left hand. Lucia and other outfits still need testing.
+
 Daypack measures the pivot and two directions on the attached object in the same frame as the bone. It compares them with the desired pose, checks the untrimmed pack against the character’s up and forward axes, and keeps the prop hidden during retries. The check stops after three conventions and uses Root on failure. No continuous adjustment runs while walking.
 
 The clothing catalog links wardrobe kit `657CEB41` to this model, both strap items and red material preset `C8331A18`. The mission reported object tint index zero. Daypack uses the separate shoulder strap item. It does not equip the wardrobe bag, occupy a carry slot or apply the material preset to the loose prop. The bag can still be dark.

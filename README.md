@@ -1,31 +1,39 @@
 # Daypack
 
-<p align="center"><img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/workshop/thumbnail.png" alt="Daypack · Wearable storage for GTA VI · Experimental alpha" width="740"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/workshop/thumbnail.png" alt="Daypack · Wearable storage for GTA VI · Experimental alpha" width="740"></p>
 
 **Take a trunk with you on foot.** Jason and Lucia each get eight slots in GTA VI story mode. Pack supplies and owned firearms, then take them out when you need them. The weapon wheel stays the same size.
 
-**[Download Daypack v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
+**[Download Daypack v0.1.9](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.9/Daypack-v0.1.9.zip)** · [Release notes and checksum](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.9) · [Report a bug](https://github.com/Maxello1/gtavi-daypack/issues/new)
 
-**[Backpack animations](#animations) and [live fit editor](#backpack-fit) · v0.1.9 test build.** Available from [source](#build-and-check). The published v0.1.1 ZIP predates both features.
+**New in v0.1.9** · The rucksack follows your shoulders and swings under your left arm when you open storage. [Adjust the fit in Kerosene](#backpack-fit) or [choose an animation](#animations).
 
 > **Experimental alpha for testing.** Use a spare save. Back up the story save and `mods/Daypack/` together. Restoring one without the other can lose or duplicate supplies.
 
 ## In game
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/jason-outdoors.png" width="19%" alt="Jason wearing the light backpack on foot">
-  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/pack.png" width="38%" alt="Pack tab showing Jason's pockets with six of eight slots filled">
-  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/take-out.png" width="38%" alt="Take Out tab with two handguns and four cigarettes in a full pack">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/rucksack-straps.png" width="27%" alt="Jason wearing the shoulder straps over a black shirt">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/rucksack-side.png" width="37%" alt="Side view of the rucksack resting against Jason’s back">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/rucksack-carry.png" width="31%" alt="Jason holding the rucksack under his left arm">
 </p>
 
-The full pack above holds four cigarettes, a Girardi ES9 and a Klose K17. That uses all eight slots. [Side view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-side.png) · [Back view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.1/docs/screenshots/jason-back.png)
+Jason wearing the **Root** fit and holding the pack under his left arm during testing. The new **Top spine** default follows his upper body as he moves.
 
-**Known issue** — the pack can sit away from the back or clip through clothing as the character moves. Hand contact and timing are experimental. Storage works with the visual hidden.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/jason-outdoors.png" width="19%" alt="Jason wearing the light backpack on foot">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/pack.png" width="38%" alt="Pack tab showing Jason's pockets with six of eight slots filled">
+  <img src="https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/take-out.png" width="38%" alt="Take Out tab with two handguns and four cigarettes in a full pack">
+</p>
+
+The full pack above holds four cigarettes, a Girardi ES9 and a Klose K17. That uses all eight slots. [Side view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.9/docs/screenshots/jason-side.png) · [Back view](https://github.com/Maxello1/gtavi-daypack/blob/v0.1.9/docs/screenshots/jason-back.png)
+
+Some outfits can clip through the straps or leave a gap behind the pack. If the reach misses, the bag stays on your back and the menu still works.
 
 ## Install
 
 1. Use GTA VI Xbox Series build **1.0.2.1** in offline story mode with [ViceHook](https://github.com/0x000NULL/vicehook/releases) on Windows x64. The successful playtest used VODKA 0.8.1, ViceHook 0.20.0 and Kerosene 0.14.0-alpha.
-2. Copy just `mods/Daypack.asi` from the package into your existing `mods` folder. If you have the source, [build it](#build-and-check) and copy `build/Daypack.asi` there. Keep only one copy. Never install anything from `build/sim`.
+2. Close the game and copy `mods/Daypack.asi` from the ZIP into your existing `mods` folder. **Upgrading?** Replace only the ASI. Keep `mods/Daypack/` and `mods/Daypack.ini` if present. Never install anything from `build/sim`.
 3. Load a test save as Jason or Lucia and stand still on foot with both stash bags put away. Press **F10** or **View + D-pad Up**. The first opening can take a moment while Daypack checks the bag slots.
 
 If the backpack stays hidden, press F10 once and check `mods/ViceHook.log` for `[Daypack]` messages. They distinguish inventory and storage problems from model loading and attachment failures.
@@ -116,18 +124,18 @@ $env:KEROSENE_SDK = (Resolve-Path ..\Kerosene).Path
 
 `build.cmd` alone builds the ASI. `package.ps1` reruns the tests and verifies every file in the output ZIP under `dist`. No game, save, game assets or ViceHook runtime are included.
 
-The tests cover all item definitions, stack changes, capacity, per-character isolation, full pockets, refused moves, locked and corrupt files, interruption, both stash pickups, cosmetic cleanup and character switches. The compiled ASI also runs in a simulated ViceHook host with keyboard, controller and optional Kerosene callbacks. The pocket return and optional clothing routines are build-specific. The simulations substitute game-side credit and outfit state. The ASI tests verify that both routines stop without a matching game image. Visual fit and hand contact still need in-game testing.
+The tests cover all item definitions, stack changes, capacity, per-character isolation, full pockets, refused moves, locked and corrupt files, interruption, both stash pickups, cosmetic cleanup and character switches. The compiled ASI also runs in a simulated ViceHook host with keyboard, controller and optional Kerosene callbacks. The pocket return and optional clothing routines are build-specific. The simulations substitute game-side credit and outfit state. The ASI tests verify that both routines stop without a matching game image.
 
 ### Alpha testing
 
-v0.1.1 fixes the “Story inventory unavailable” error with Jason. An in-game test confirmed the backpack appeared, both menu tabs opened, cigarettes and two pistols went into the pack and the Girardi ES9 came back out. Further tests are welcome, especially with Lucia.
+The v0.1.9 playtest confirmed the top spine fit, outfit straps and left-hand attachment on Jason. Earlier tests covered packing supplies and two pistols and retrieving the Girardi ES9. Feedback on Lucia, different outfits and pickup interruptions is especially useful.
 
 1. Use a disposable save. Pack one Zombix, verify a single decrement, save, reload, withdraw it and verify the original total. Test a full pocket separately.
 2. Pack one owned firearm. Verify the wheel loses it, retrieve it and check its attachments. Repeat using a real trunk for retrieval.
 3. Wear Daypack, take a stash bag, then pick up a second. Check both loot totals, controls and bag visuals. Put down one and then the other. Only Daypack should return after the second is gone.
 4. Repeat while opening Daypack and while switching characters. Check both outfits in a vehicle and on foot. Try a plugin reload with the backpack visible.
 5. Try each model from the fit editor, then compare **Root** and **Upper spine** while walking and crouching. Check the preview status. Save, reload and verify that the same model and offsets return. Try **Revert** after changing one angle.
-6. On v0.1.9, try **Dealer’s Choice fit** from the side. Look for **On bone** or **Outfit straps** in Preview. Walk, turn and crouch, then stand still and press F10. Check the grip and the return to the back. Compare **Root** if the fit looks off. Switch between A, B and Rucksack, change shirts and try a real stash pickup during the return.
+6. Try **Dealer’s Choice fit** from the side. Look for **On bone** or **Outfit straps** in Preview. Walk, turn and crouch, then stand still and press F10. Check the grip and the return to the back. Compare **Root** if the fit looks off. Switch between A, B and Rucksack, change shirts and try a real stash pickup during the return.
 
 Please include your game layer, ViceHook and Kerosene versions, character, item, steps and expected versus actual counts in a [bug report](https://github.com/Maxello1/gtavi-daypack/issues/new). For fit issues, attach a side view and your outfit and model settings. For transfer errors, include just the relevant `[Daypack]` lines from `mods/ViceHook.log`.
 

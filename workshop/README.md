@@ -1,6 +1,6 @@
 # Daypack · Workshop listing materials
 
-[Published v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.1) · [Download v0.1.1](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.1/Daypack-v0.1.1.zip) · [Current source](https://github.com/Maxello1/gtavi-daypack) · [Listing metadata](workshop.json)
+[Published v0.1.9](https://github.com/Maxello1/gtavi-daypack/releases/tag/v0.1.9) · [Download v0.1.9](https://github.com/Maxello1/gtavi-daypack/releases/download/v0.1.9/Daypack-v0.1.9.zip) · [Current source](https://github.com/Maxello1/gtavi-daypack) · [Listing metadata](workshop.json)
 
 ![Daypack experimental alpha cover](thumbnail.png)
 
@@ -11,7 +11,7 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 | Field | Suggested listing |
 | --- | --- |
 | Type and category | Addon · Player |
-| Source build | 0.1.9 · Experimental alpha |
+| Release | 0.1.9 · Experimental alpha |
 | Add-on ID | `gtavi-daypack` |
 | Works with | larp family · tested on VODKA 0.8.1 |
 | Integration | Kerosene API 1.3 · also runs standalone under ViceHook |
@@ -21,9 +21,9 @@ Carry supplies and owned firearms on foot. Jason and Lucia each get an eight-slo
 
 Stand still on foot and press **F10** or **View + D-pad Up**. Switch between **Pack** and **Take Out** to move one item at a time. A supply takes one slot, a handgun two and a long gun three. The weapon wheel stays unchanged. Daypack is designed to hide while a stash bag is carried and reappear after both bag slots clear.
 
-**Testing 0.1.9**
+**Rucksack fit and hand carry**
 
-Open **Addons → Daypack → Backpack fit → Dealer’s Choice fit** to try the corrected spine rotation and temporary shoulder straps. Pitch, Roll and Yaw now move in one-degree steps. If the spine check fails, Daypack uses the Root fit from 0.1.8. Stand still and press **F10** to try the left-hand carry. Choose **Save fit** to keep the current setup. The published 0.1.1 ZIP predates these controls and animations.
+Open **Addons → Daypack → Backpack fit → Dealer’s Choice fit** to try the corrected spine rotation and temporary shoulder straps. Pitch, Roll and Yaw now move in one-degree steps. If the spine check fails, Daypack uses the Root fit from 0.1.8. Stand still and press **F10** to try the left-hand carry. Choose **Save fit** to keep the current setup. When upgrading, replace only the ASI and keep your Daypack data and settings.
 
 The backpack can float or clip with some outfits. Use a spare save and back up your story save and `mods/Daypack/` together. Restoring only the save can lose or duplicate supplies.
 
@@ -35,9 +35,17 @@ The backpack can float or clip with some outfits. Use a spare save and back up y
 
 ## Artwork and gallery
 
-[Download the 1280 × 720 cover](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/workshop/thumbnail.png)
+<p align="center">
+  <img src="../docs/screenshots/rucksack-straps.png" width="27%" alt="Jason wearing the shoulder straps over a black shirt">
+  <img src="../docs/screenshots/rucksack-side.png" width="37%" alt="Side view of the rucksack resting against Jason’s back">
+  <img src="../docs/screenshots/rucksack-carry.png" width="31%" alt="Jason holding the rucksack under his left arm">
+</p>
 
-[Jason outdoors](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/jason-outdoors.png) · [Pack menu](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/pack.png) · [Take Out menu](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/take-out.png) · [Back view](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/jason-back.png) · [Side view](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.1/docs/screenshots/jason-side.png)
+Jason wearing the Root fit and holding the rucksack during testing. The default Top spine fit moves with the shoulders.
+
+[Download the 1280 × 720 cover](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/workshop/thumbnail.png)
+
+[Jason outdoors](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/jason-outdoors.png) · [Pack menu](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/pack.png) · [Take Out menu](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/take-out.png) · [Back view](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/jason-back.png) · [Side view](https://raw.githubusercontent.com/Maxello1/gtavi-daypack/v0.1.9/docs/screenshots/jason-side.png)
 
 <p>
   <img src="../docs/screenshots/jason-outdoors.png" width="19%" alt="Jason on foot">
